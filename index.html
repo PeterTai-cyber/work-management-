@@ -1210,13 +1210,13 @@ function cardTodo(i,ex){
     </div><div class="text">${esc(i.text)}</div>${dates}
     </div>${hist}${acts}</div></div>`;
 }
+// 類別、站別機台都已經寫在頁名和機台分段上了,卡片上不再重複(零資訊先拿掉)
 function cardLog(i,ex){
   return `<div class="item"><div class="bar ${macColor(i.mac)}"></div><div style="flex:1;min-width:0">
     <div class="body" data-tap="${i.id}"><div class="meta">
-      <span class="tag k4">${i.cat.replace('紀錄','')}</span>
-      ${i.code?`<span class="code">${esc(i.code)}</span>`:''}${loc(i)}
+      ${i.code?`<span class="code">${esc(i.code)}</span>`:''}
       ${i.event?`<span class="stat">${i.event}</span>`:''}
-      ${i.dirty?'<span class="pin">待上傳</span>':''}<span class="stale">${md(i.at)}</span>
+      ${i.dirty?'<span class="pin">待上傳</span>':''}<span class="stale">${new Date(i.at).getFullYear()===new Date().getFullYear()?md(i.at):fullDate(i.at)}</span>
     </div><div class="text">${esc(i.text)}</div>${
       i.edited?`<div class="dates">編輯 ${md(i.edited)}</div>`:''}</div>${ex?editRow(i):''}</div></div>`;
 }
@@ -1291,10 +1291,10 @@ function cardSurvey(i,ex){
     <div class="dates"><span class="sum">${head}</span>${i.edited?` · 編輯 ${md(i.edited)}`:''}</div>
     </div>${body}</div></div>`;
 }
-function group(v,keyFn,cardFn){
+function group(v,keyFn,cardFn,dotFn){
   let html='',cur='';
   for(const i of v){const g=keyFn(i);
-    if(g!==cur){cur=g; html+=`<div class="mhead">${g} <span>· ${v.filter(x=>keyFn(x)===g).length} 筆</span></div>`}
+    if(g!==cur){cur=g; html+=`<div class="mhead">${dotFn?dotFn(i):''}${esc(g)} <span>· ${v.filter(x=>keyFn(x)===g).length} 筆</span></div>`}
     html+=cardFn(i)}
   return html;
 }
@@ -1842,9 +1842,13 @@ async function render(){
     if(subKind()!==null) return renderFx(L,C);
     if(isPm('紀錄',sub)) return pmMajor!==null?renderTimeline(L,C,sub,pmMajor):renderMajors(L,C,sub);
     let v=applyFlt(all.filter(i=>i.family==='紀錄'&&i.cat===sub));
-    v.sort((a,b)=>b.at-a.at);
+    /* 流水帳照機台分段,不照月份(使用者要求):翻這種紀錄時心裡問的是「這台出過什麼事」。
+       段的順序照站別、機台清單固定,沒指定的放最後;段裡新的在上面 */
+    const mk=i=>i.sta||i.mac?`${i.sta||'—'} · ${i.mac||'未指定機台'}`:'未指定機台';
+    const rank=i=>i.sta||i.mac?(STA.indexOf(i.sta)+1)*100+ALL_MACS.indexOf(i.mac)+1:1e6;
+    v.sort((a,b)=>rank(a)-rank(b)||b.at-a.at);
     C.textContent=`${v.length} 筆`;
-    L.innerHTML=v.length?group(v,i=>ym(i.at),i=>cardLog(i,open===i.id))
+    L.innerHTML=v.length?group(v,mk,i=>cardLog(i,open===i.id),i=>i.mac?`<span class="mdot ${macColor(i.mac)}"></span>`:'')
       :`<div class="empty">${fltOn()?'這個範圍還沒有紀錄。':'還沒有紀錄。'}</div>`;
     return}
 
