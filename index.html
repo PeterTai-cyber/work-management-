@@ -887,6 +887,10 @@ const Opts={
     const i=p.subs.indexOf(o); if(i>=0) p.subs[i]=n.trim(); else p.subs.push(n.trim());
     await this.save(); return null},
   async delKind(n){this.kinds=this.kinds.filter(x=>x!==n); await this.save()},
+  /* 改型態(分大項 ↔ 流水帳)。紀錄本身一筆都不動:轉成流水帳時大項只是不顯示,
+     轉回分大項時大項區塊照資料重新長出來。丟掉的只有週期、細項這些設定 */
+  async setType(n,type){const r=this.recOf(n); if(!r||n==='保養紀錄') return;
+    r.type=type; r.majors=type==='pm'?(r.majors||[]):undefined; await this.save()},
   async delRec(n){this.recs=this.recs.filter(r=>r.name!==n); await this.save()},
   async delMajor(cat,n){const r=this.recOf(cat); if(!r||!r.majors) return; r.majors=r.majors.filter(x=>x.name!==n); await this.save()},
   async delSub(cat,major,n){const p=this.pmOf(cat,major); if(!p) return;
@@ -1931,9 +1935,22 @@ async function cycleAsk(cat=sub,major=pmMajor){
 async function tileMenu(key){
   const fx=key.startsWith('fx:'), name=fx?key.slice(3):key;
   const a=await choose({title:catLabel(key),msg:fx?'治工具種類':`${REC_TYPES[Opts.recType(key)]||''}類別`,
-    choices:[{label:'改名',value:'ren'},{label:'刪除',value:'del',danger:true}]});
+    choices:[{label:'改名',value:'ren'},
+      ...(!fx&&key!=='保養紀錄'?[{label:Opts.recType(key)==='pm'?'改成流水帳(一筆一行)':'改成分大項',value:'type'}]:[]),
+      {label:'刪除',value:'del',danger:true}]});
   if(a==='ren') return fx?renameKindFlow(name):renameRecFlow(key);
+  if(a==='type') return retypeFlow(key);
   if(a==='del') return fx?deleteKindFlow(name):deleteRecFlow(key);
+}
+async function retypeFlow(key){
+  const toLog=Opts.recType(key)==='pm';
+  const ok=await choose({title:`「${catLabel(key)}」${toLog?'改成流水帳':'改成分大項'}`,
+    msg:toLog?'不分大項,一筆一行照日期排下去。紀錄一筆都不會少,大項只是不顯示;設定過的週期、細項清單會清掉。'
+      :'底下的紀錄照原本記的大項分成區塊,沒有大項的放在「未分大項」。',
+    choices:[{label:toLog?'改成流水帳':'改成分大項',value:'y'}]});
+  if(ok!=='y') return;
+  await Opts.setType(key,toLog?'log':'pm'); pmMajor=null; tileEdit=false;
+  await render(); toast(`「${catLabel(key)}」改成${toLog?'流水帳':'分大項'}了`);
 }
 async function majorMenu(m){
   const p=Opts.pmOf(sub,m);
