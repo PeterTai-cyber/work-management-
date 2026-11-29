@@ -1452,7 +1452,7 @@ function renderMajors(L,C,cat){
         ?`<div class="ago">${d===0?'今天':`${d}<small>天前</small>`}</div>
           <div class="ml">上次 ${fullDate(m.last.at)}</div>
           <div class="ml">${m.machines>1?`${m.machines} 台機台`:`${m.last.sta?`<b>${m.last.sta}</b> `:''}${esc(m.last.mac||'未指定機台')}`}</div>`
-        :`<div class="ago none">${m.next?'還沒做過':'還沒有紀錄'}</div><div class="ml">${m.next?'':fltOn()?'這個範圍沒有':'點進去,用＋記第一筆'}</div>`}
+        :`<div class="ago none">${m.next?'還沒做過':'還沒有紀錄'}</div><div class="ml">${m.next?'':fltOn()?'這個範圍沒有':'點進去記第一筆'}</div>`}
       ${m.next?`<div class="ml"><b>預定 ${md(m.next.at)}</b></div>`:''}
       ${cyPill(m)}</div>`}).join('')}
     <div class="mtile add" data-addmajor="1">＋ 大項</div></div>`
@@ -2127,7 +2127,11 @@ function openFxStatus(f,st){
   setTimeout(()=>elTxt.focus(),180);
 }
 const close=()=>{elTxt.blur(); $('addIn').blur(); form.adding=''; veil.classList.remove('on')};
-$('fab').onclick=()=>openForm(null);
+// ＋跟著所在的層走:紀錄首頁加類別、大項區塊加大項,只有到了最底層(時間軸、清單)才是記一筆
+$('fab').onclick=()=>{
+  if(fam==='紀錄'&&!sub) return addTop();
+  if(isPm('紀錄',sub)&&pmMajor===null) return addMajorAsk();
+  openForm(null)};
 $('cancel').onclick=close;
 veil.onclick=e=>{if(e.target===veil) close()};
 $('modal').addEventListener('click',e=>{
