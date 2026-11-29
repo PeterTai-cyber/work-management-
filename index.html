@@ -374,6 +374,10 @@ nav div b{display:block;font-size:11px;font-weight:600;opacity:.6;font-variant-n
 .tl .rail.first i{background:var(--ink);border-color:var(--ink)}
 .tl .ct{padding:0 0 4px;min-width:0;cursor:pointer}
 .tl .ct .tx{font-size:15.5px;font-weight:600;line-height:1.45;word-break:break-word;white-space:pre-wrap}
+.tl .ct .tx2,.lhier .tx2{font-size:13.5px;font-weight:500;color:#3E4A46;line-height:1.45;margin-top:3px;word-break:break-word;white-space:pre-wrap}
+.tx2 b{display:inline-block;font-size:11.5px;font-weight:700;padding:0 6px;margin-right:6px;border-radius:4px;background:#E4EBE8;color:#2C403B;vertical-align:1px}
+.lhier .tx{font-size:16px;font-weight:700;line-height:1.45;word-break:break-word;white-space:pre-wrap}
+.tl .lc .mj{font-weight:700;color:var(--ink)}
 .tl .ct .tx.dim{color:var(--mute);font-weight:500}
 .tl .ct .lc{font-size:12.5px;color:var(--mute);margin-top:2px;display:flex;align-items:center;gap:6px;flex-wrap:wrap}
 .tl .tags{display:flex;flex-wrap:wrap;gap:4px;margin-top:4px}
@@ -1217,7 +1221,7 @@ function cardLog(i,ex){
       ${i.code?`<span class="code">${esc(i.code)}</span>`:''}
       ${i.event?`<span class="stat">${i.event}</span>`:''}
       ${i.dirty?'<span class="pin">待上傳</span>':''}<span class="stale">${new Date(i.at).getFullYear()===new Date().getFullYear()?md(i.at):fullDate(i.at)}</span>
-    </div><div class="text">${esc(i.text)}</div>${
+    </div><div class="lhier">${txHier(i.text)}</div>${
       i.edited?`<div class="dates">編輯 ${md(i.edited)}</div>`:''}</div>${ex?editRow(i):''}</div></div>`;
 }
 function cardProj(i,ex){
@@ -1462,18 +1466,36 @@ function renderMajors(L,C,cat){
     <div class="mtile add" data-addmajor="1">＋ 大項</div></div>`
     +(tileEdit?'<div class="thint">點 ✎ 改名、設定週期或刪除。改完按右上角「完成」或用返回手勢。</div>':'');
 }
+/* 內文分主次(使用者要求):第一行是「發生什麼事」,粗體大字;後面幾行是補充(處理方式之類),小一號、淡一點。
+   「處理:」開頭的那行把前綴換成一個標籤,一眼分得出哪個是異常、哪個是處理 */
+function txHier(text,empty){
+  const ls=(text||'').split('\n'), head=ls.shift()||'', rest=ls.filter(x=>x.trim());
+  if(!head&&!rest.length) return `<div class="tx dim">${esc(empty||'')}</div>`;
+  return `<div class="tx">${esc(head)}</div>${rest.map(x=>{const m=x.match(/^\s*(處理|對策|原因|備註)[::]\s*/);
+    return `<div class="tx2">${m?`<b>${m[1]}</b>${esc(x.slice(m[0].length))}`:esc(x)}</div>`}).join('')}`;
+}
 function renderTimeline(L,C,cat,major){
-  const recs=applyFlt(all.filter(i=>i.family==='紀錄'&&i.cat===cat&&i.major===major)).sort((a,b)=>b.at-a.at||b.created-a.created);
-  const p=Opts.pmOf(cat,major), cy=p&&p.cycle;
+  // major 是 null = 全部大項一起看(點進類別的預設畫面);有值 = 篩了一個大項
+  const one=major!==null;
+  const recs=applyFlt(all.filter(i=>i.family==='紀錄'&&i.cat===cat&&(!one||i.major===major))).sort((a,b)=>b.at-a.at||b.created-a.created);
+  const p=one?Opts.pmOf(cat,major):null, cy=p&&p.cycle;
   C.textContent=`${recs.length} 筆`;
   // 間隔只在同一台機台上才有意義;好幾台混在一起時,兩筆之間差幾天什麼也說明不了
-  const solo=new Set(recs.map(r=>r.sta+'|'+r.mac)).size<=1;
+  const solo=new Set(recs.map(r=>r.sta+'|'+r.mac+'|'+(one?'':r.major))).size<=1;
   const gaps=recs.slice(0,-1).map((r,i)=>Math.round((d0(r.at)-d0(recs[i+1].at))/DAY));
   const real=gaps.filter(g=>g>0);
   const avg=solo&&real.length?Math.round(real.reduce((a,b)=>a+b,0)/real.length):null;
   const last=recs.find(r=>r.at<=Date.now())||null, d=last?days(last.at):null;
   const subs=[...new Set([...(p?p.subs:[]),...recs.flatMap(r=>r.minors)])];
-  let h=`<div class="tsum">${last
+  const useMaj=recs.some(r=>r.major);
+  let h=!one?`<div class="tsum">${last
+      ?`<div class="k">最近一筆</div><div class="sd">${fullDate(last.at)}</div><div class="sa">${agoTxt(days(last.at))}</div>`
+      :`<div class="k">${esc(catLabel(cat))}</div><div class="sd" style="font-size:18px;color:var(--mute)">${fltOn()?'這個範圍還沒有紀錄':'還沒有紀錄'}</div><div></div>`}
+    <div class="s">${recs.length?`<span>共 <b>${recs.length}</b> 筆</span>`:''}${
+      recs.length?`<span>${new Set(recs.map(r=>r.sta+'|'+r.mac)).size} 台機台</span>`:''}
+      ${useMaj?'<button class="mact" data-addmajor="1">＋ 大項</button>':''}</div>
+    ${useMaj?'<div class="thint" style="grid-column:1/-1;margin:2px 0 0">上面選一個大項,可以設定週期、細項、改名。</div>':''}</div>`
+  :`<div class="tsum">${last
       ?`<div class="k">上次${esc(catLabel(cat))}</div><div class="sd">${fullDate(last.at)}</div>
         <div class="sa${cy&&solo&&d>cy?' over':''}">${d===0?'今天':`${d} 天前`}</div>`
       :`<div class="k">${esc(shortM(major))}</div><div class="sd" style="font-size:18px;color:var(--mute)">${recs.length?'還沒做過,只有預定':fltOn()?'這個範圍還沒有紀錄':'還沒有紀錄'}</div><div></div>`}
@@ -1484,8 +1506,8 @@ function renderTimeline(L,C,cat,major){
     <div class="tsubs"><span class="k2">細項</span>${subs.map(x=>`<button class="sub" data-sub="${esc(x)}">${esc(x)}</button>`).join('')}<button data-addsub="1">＋ 細項</button></div>
     ${subs.length?'<div class="thint" style="grid-column:1/-1;margin:2px 0 0">點細項可以改名或刪除</div>':''}
   </div>`;
-  if(!recs.length){L.innerHTML=h+'<div class="thint">按右下角＋記第一筆,大項會自動帶好。</div>'; return}
-  if(!solo) h+='<div class="thint">混了好幾台機台。篩選一台,就看得到每次相隔幾天。</div>';
+  if(!recs.length){L.innerHTML=h+`<div class="thint">按右下角＋記第一筆${one?',大項會自動帶好':''}。</div>`; return}
+  if(!solo&&one) h+='<div class="thint">混了好幾台機台。篩選一台,就看得到每次相隔幾天。</div>';
   let year='';
   h+='<div class="tl">';
   recs.forEach((r,i)=>{
@@ -1493,8 +1515,8 @@ function renderTimeline(L,C,cat,major){
     if(y!==year){year=y; h+=`</div><div class="year">${y}</div><div class="tl">`}
     h+=`<div class="dt" data-tap="${r.id}"><b>${t.getMonth()+1}/${String(t.getDate()).padStart(2,'0')}</b><span>週${WEEK[t.getDay()]}</span></div>
       <div class="rail${i===0?' first':''}"><i></i></div>
-      <div class="ct"><div data-tap="${r.id}"><div class="tx${r.text?'':' dim'}">${esc(r.text||(r.minors.length?'':'(沒有備註)'))}</div>
-        <div class="lc">${r.at>Date.now()?`<span class="pin">預定 · ${agoTxt(days(r.at))}</span>`:''}${loc(r)}${r.dirty?'<span class="pin">待上傳</span>':''}${r.edited&&ex?`<span>編輯 ${md(r.edited)}</span>`:''}</div>
+      <div class="ct"><div data-tap="${r.id}">${txHier(r.text,r.minors.length?'':'(沒有備註)')}
+        <div class="lc">${!one&&useMaj?`<span class="mj">${esc(shortM(r.major))}</span>`:''}${r.at>Date.now()?`<span class="pin">預定 · ${agoTxt(days(r.at))}</span>`:''}${loc(r)}${r.dirty?'<span class="pin">待上傳</span>':''}${r.edited&&ex?`<span>編輯 ${md(r.edited)}</span>`:''}</div>
         ${r.minors.length?`<div class="tags">${r.minors.map(x=>`<span>${esc(x)}</span>`).join('')}</div>`:''}</div>
         ${ex?editRow(r):''}</div>`;
     if(solo&&i<gaps.length){
@@ -1710,12 +1732,19 @@ function renderFbar(){
   if(fam==='待辦'&&sub==='已完成')
     h+=`<select class="fsel${flt.cat?' on':''}" id="fCat">${
       opt('','全部類別',flt.cat)}${FAM.待辦.cats.map(c=>opt(c,c,flt.cat)).join('')}</select>`;
-  if(fltOn()) h+=`<button class="fclr" id="fClr">清除</button>`;
+  // 分大項的類別:大項是篩選,不是另一層畫面(使用者要求點進來就看到全部)
+  const pmF=fam==='紀錄'&&sub&&isPm('紀錄',sub);
+  // 底下的紀錄一筆都沒分大項的(像重大異常履歷),就不出現這個選單
+  if(pmF&&all.some(i=>i.family==='紀錄'&&i.cat===sub&&i.major)){const ms=majorStats(sub,all.filter(i=>i.family==='紀錄'&&i.cat===sub));
+    h+=`<select class="fsel${pmMajor!==null?' on':''}" id="fMaj">${
+      opt('__all__','全部大項',pmMajor===null?'__all__':pmMajor)}${ms.map(m=>opt(m.name,shortM(m.name),pmMajor)).join('')}</select>`}
+  if(fltOn()||(pmF&&pmMajor!==null)) h+=`<button class="fclr" id="fClr">清除</button>`;
   F.innerHTML=h;
+  const fm=$('fMaj'); if(fm) fm.onchange=e=>{pmMajor=e.target.value==='__all__'?null:e.target.value; open=null; render()};
   $('fSta').onchange=e=>{flt.sta=e.target.value; flt.mac=''; open=null; render()};
   $('fMac').onchange=e=>{flt.mac=e.target.value; open=null; render()};
   const fc=$('fCat'); if(fc) fc.onchange=e=>{flt.cat=e.target.value; open=null; render()};
-  const cl=$('fClr'); if(cl) cl.onclick=()=>{flt.sta=flt.mac=flt.cat=flt.major=''; open=null; render()};
+  const cl=$('fClr'); if(cl) cl.onclick=()=>{flt.sta=flt.mac=flt.cat=flt.major=''; pmMajor=null; open=null; render()};
 }
 
 async function render(){
@@ -1763,14 +1792,14 @@ async function render(){
   if(fam==='紀錄'&&sub&&!recTabs().includes(sub)){sub=''; pmMajor=null}
   const inRec=fam==='紀錄'&&!!sub;
   $('title').textContent=fam==='待辦'?'待辦'
-    :fam==='紀錄'?(!sub?'紀錄':isPm('紀錄',sub)&&pmMajor!==null?shortM(pmMajor):catLabel(sub))
+    :fam==='紀錄'?(!sub?'紀錄':catLabel(sub))
     :fam==='調查'?'調查紀錄':'改善專案';
   // 返回鍵:時間軸 → 大項區塊 → 紀錄首頁
   const BB=$('backbtn');
   BB.hidden=!inRec;
-  if(inRec) BB.textContent=pmMajor!==null&&isPm('紀錄',sub)?`‹ ${catLabel(sub)}`:'‹ 全部';
+  if(inRec) BB.textContent='‹ 全部';
   const TB=$('tilebtn');
-  TB.hidden=!(fam==='紀錄'&&(!sub||(isPm('紀錄',sub)&&pmMajor===null)));
+  TB.hidden=!(fam==='紀錄'&&!sub);
   TB.className='donebtn'+(tileEdit?' on':''); TB.textContent=tileEdit?'完成':'調整';
 
   // 已完成是跨類別的一覽,那排類別在這裡沒有意義,整排收掉
@@ -1780,12 +1809,7 @@ async function render(){
   else if(fam==='紀錄'){
     F.style.display='flex';
     const scoped=applyFlt(all.filter(i=>i.family==='紀錄'),false);
-    if(isPm('紀錄',sub)&&pmMajor!==null){
-      // 時間軸那層:上面那排換成大項,切換大項不用退回去
-      const recs=scoped.filter(i=>i.cat===sub);
-      F.innerHTML=majorStats(sub,recs).map(m=>`<div class="chip ${m.name===pmMajor?'on':''}" data-major="${esc(m.name)}" data-fk="m:${esc(m.name)}">${
-        esc(shortM(m.name))}${m.over.length?`<b class="rb">!</b>`:''}</div>`).join('');
-    }else F.innerHTML=Opts.tiles().map(t=>{const n=tileInfo(t.key,scoped).badge;
+    F.innerHTML=Opts.tiles().map(t=>{const n=tileInfo(t.key,scoped).badge;
       return `<div class="chip ${t.key===sub?'on':''}" data-f="${esc(t.key)}" data-fk="${esc(t.key)}" data-gc="${t.c}"><i class="cd" style="background:${t.c}"></i>${
         esc(catLabel(t.key))}${n?`<b class="rb">${n}</b>`:''}</div>`}).join('');
   }
@@ -1840,7 +1864,7 @@ async function render(){
   if(fam==='紀錄'){
     if(!sub) return renderRecHome(L,C);
     if(subKind()!==null) return renderFx(L,C);
-    if(isPm('紀錄',sub)) return pmMajor!==null?renderTimeline(L,C,sub,pmMajor):renderMajors(L,C,sub);
+    if(isPm('紀錄',sub)) return renderTimeline(L,C,sub,pmMajor);   // 不再先看大項區塊:點進來就是一筆一筆,大項是篩選
     let v=applyFlt(all.filter(i=>i.family==='紀錄'&&i.cat===sub));
     /* 流水帳照機台分段,不照月份(使用者要求):翻這種紀錄時心裡問的是「這台出過什麼事」。
        段的順序照站別、機台清單固定,沒指定的放最後;段裡新的在上面 */
@@ -1902,7 +1926,7 @@ $('filters').onclick=e=>{
   if(sub!=='已完成') flt.cat='';   // 類別篩選只在已完成那一覽裡有意義
   render()};
 // 返回:時間軸 → 大項區塊 → 紀錄首頁
-$('backbtn').onclick=()=>go(()=>{if(isPm('紀錄',sub)&&pmMajor!==null) pmMajor=null; else{sub=''; pmMajor=null}});
+$('backbtn').onclick=()=>go(()=>{sub=''; pmMajor=null});
 $('tilebtn').onclick=()=>{tileEdit=!tileEdit; render()};
 
 /* ---- 紀錄的「＋」:大(類別)、中(大項)、小(細項)、週期 ---- */
@@ -2151,7 +2175,6 @@ const close=()=>{elTxt.blur(); $('addIn').blur(); form.adding=''; veil.classList
 // ＋跟著所在的層走:紀錄首頁加類別、大項區塊加大項,只有到了最底層(時間軸、清單)才是記一筆
 $('fab').onclick=()=>{
   if(fam==='紀錄'&&!sub) return addTop();
-  if(isPm('紀錄',sub)&&pmMajor===null) return addMajorAsk();
   openForm(null)};
 $('cancel').onclick=close;
 veil.onclick=e=>{if(e.target===veil) close()};
@@ -2236,7 +2259,7 @@ $('save').onclick=async()=>{
     close(); fam=form.family;
     sub=(form.family==='專案'||form.family==='調查')?'全部':fx?'fx:'+form.kind:form.cat;
     // 記完直接看到它:分大項的跳到那個大項的時間軸
-    if(form.family==='紀錄') pmMajor=pm?form.major:null;
+    if(form.family==='紀錄'&&pmMajor!==null) pmMajor=pm&&form.major===pmMajor?pmMajor:null;   // 篩了別的大項就放開,不然剛記的看不到
     open=fx?'fx:'+form.code:null; await render();
     // 補登以前的日子時把日期講出來,免得以為選錯了又不知道
     const back=form.at&&ecdToInput(form.at)!==todayInput()?`(${md(form.at)})`:'';
@@ -2779,7 +2802,6 @@ $('olist').onclick=async e=>{
     const L=[];
     if(fam==='紀錄'&&sub){
       L.push(()=>go(()=>{sub=''; pmMajor=null}));
-      if(isPm('紀錄',sub)&&pmMajor!==null) L.push(()=>go(()=>{pmMajor=null}));
     }
     if(fam==='紀錄'&&tileEdit) L.push(()=>{tileEdit=false; render()});
     for(const v of veils) if(v.classList.contains('on'))
