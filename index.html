@@ -1051,15 +1051,22 @@ const Sync={online:true,busy:false,cfg:null,last:null,err:'',fails:0,retryAt:0,m
     const payload=JSON.stringify({password:this.cfg.pw,nonce,...body});
     const H={'Content-Type':'text/plain;charset=utf-8'};
     let res=null;
-    try{res=await fetch(this.cfg.url,{method:'POST',headers:H,body:payload,redirect:'follow'})}catch(_){}
+    /* 一定要有時限。收訊不穩、或 app 被切到背景時,fetch 可能永遠不回來也不報錯,
+       busy 就一直是 true,同步列永遠停在「同步中…」,之後的每一輪也都被擋掉。
+       逾時就跟讀不到回應一樣處理:no-cors 再送一次,再去問後端收到沒 */
+    const ac=new AbortController(), to=setTimeout(()=>ac.abort(),45000);
+    try{res=await fetch(this.cfg.url,{method:'POST',headers:H,body:payload,redirect:'follow',signal:ac.signal})}catch(_){}
+    clearTimeout(to);
     if(res){
       let j; try{j=await res.json()}catch(_){throw new Error('後端沒有回應正確的資料,檢查網址是不是「網頁應用程式」那個')}
       if(!j.ok) throw new Error(j.error||'後端回報錯誤');
       return j;
     }
     if(navigator.onLine===false) throw new Error('手機沒有網路');
-    try{await fetch(this.cfg.url,{method:'POST',mode:'no-cors',headers:H,body:payload})}
-    catch(_){throw new Error('連不到 Google。確認手機網路,或網址有沒有貼錯')}
+    const ac2=new AbortController(), to2=setTimeout(()=>ac2.abort(),45000);
+    try{await fetch(this.cfg.url,{method:'POST',mode:'no-cors',headers:H,body:payload,signal:ac2.signal})}
+    catch(_){clearTimeout(to2); throw new Error('連不到 Google。確認手機網路,或網址有沒有貼錯')}
+    clearTimeout(to2);
     // 寫進試算表要一點時間,隔一下問一次,最多問 8 次(約 20 秒)
     for(let k=0;k<8;k++){
       await new Promise(r=>setTimeout(r,k?2500:1200));
@@ -1091,11 +1098,12 @@ const Sync={online:true,busy:false,cfg:null,last:null,err:'',fails:0,retryAt:0,m
   // 設定時按「測試」:只問一聲,不送資料
   async ping(cfg){const keep=this.cfg; this.cfg=cfg; try{return await this.post({ping:true})}finally{this.cfg=keep}},
   async push(force){
+    if(this.busy&&Date.now()-this.busyAt>180e3) this.busy=false;   // 最後一道保險:卡超過 3 分鐘就放行重送
     if(this.busy||!this.cfg||!this.on) return;
     if(!force&&Date.now()<this.retryAt) return;
     const q=await Data.pending();
     if(!q.length&&!this.metaDirty&&!force) return;
-    this.busy=true; this.metaDirty=false; await render();
+    this.busy=true; this.busyAt=Date.now(); this.metaDirty=false; await render();
     const sent=new Map(q.map(i=>[i.id,sig(i)]));
     let ok=false;
     try{
