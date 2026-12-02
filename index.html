@@ -270,9 +270,13 @@ nav div b{display:block;font-size:11px;font-weight:600;opacity:.6;font-variant-n
 .text.muted{color:#A6B0AC;font-size:14px}
 .sdot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:6px;vertical-align:0}
 .s-NG{background:#B02D2D}.s-送修中{background:#B0600D}.s-待驗證{background:#2B5CA6}
-.s-待報廢{background:#7A8B86}.s-備用{background:#5A7A14}.s-使用中{background:#146B4F}.s-已報廢{background:#C2C9C5}
+.s-待報廢{background:#7A8B86}.s-備用{background:#5A7A14}.s-515{background:#C9661E}.s-使用中{background:#146B4F}.s-已報廢{background:#C2C9C5}
 /* 正常的(使用中、備用)收成一格一格的編號,不佔版面——有問題的才是主角 */
 .grid{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px}
+.fxsum{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 6px}
+.fxs{display:inline-flex;align-items:center;padding:7px 11px;border:1px solid var(--line);border-radius:999px;background:var(--card);
+  font-size:14px;font-weight:700;color:var(--ink);cursor:pointer;text-decoration:none}
+.fxs b{margin-left:6px;font-size:16px;font-weight:800;font-variant-numeric:tabular-nums}
 .g{padding:7px 11px;border:1px solid var(--line);border-radius:8px;background:var(--card);
   font-size:14px;font-weight:800;letter-spacing:.02em;cursor:pointer;font-variant-numeric:tabular-nums}
 .g.off{color:#A6B0AC;font-weight:600;text-decoration:line-through}
@@ -596,7 +600,11 @@ const macColor=m=>MAC_COLOR[m]||'m0';
 /* 治工具(掛籃、飛靶…)是有編號的個體,一支一支追狀態。
    每次改狀態就記一筆「事件」,**目前狀態不另外存**,一律從最新那筆事件算出來——
    同一份資料不要存兩份。種類(掛籃/飛靶)是使用者資料,見 Opts。 */
-const FX_ST=['使用中','備用','NG','送修中','待驗證','待報廢','已報廢'];
+/* 「備用」換成「515」(使用者要求):他們的掛籃沒有在放備用的,另外有一批只做 515 板子才用的掛籃,
+   要單獨看得到。舊資料裡的「備用」還是合法值(FX_OLD),不會被改成使用中;
+   備註寫著 515 的備用,讀取時併到 515(第一次匯入盤點表時是放在備用) */
+const FX_ST=['使用中','515','NG','送修中','待驗證','待報廢','已報廢'];
+const FX_OLD=['備用'];
 // 這幾個狀態的重點就是「為什麼」:壞哪裡、修什麼、怎麼驗。沒寫等於沒記。
 const FX_WHY={NG:'壞哪裡',送修中:'修什麼',待驗證:'怎麼驗',待報廢:'原因'};
 const FX_ASK={NG:'壞哪裡?',送修中:'修什麼?',待驗證:'用什麼方式驗證?',待報廢:'為什麼要報廢?'};
@@ -699,11 +707,12 @@ const Store=(()=>{
     const updated=o.updated||created;
     // 大項、細項:只要是紀錄、不是治工具就保留。類別型態還沒對上(剛同步下來)也不能先丟掉
     const fx=isFx(family,cat), pm=family==='紀錄'&&!fx;
-    const ev=LEGACY_EV[o.event]||o.event;
+    let ev=LEGACY_EV[o.event]||o.event;
+    if(fx&&ev==='備用'&&/515/.test(o.text||'')) ev='515';
     return{id:o.id,family,cat,sta,mac,
       // 編號一律大寫,b-13 和 B-13 是同一支
       code:fx&&typeof o.code==='string'?o.code.trim().toUpperCase():'',
-      event:fx?(FX_ST.includes(ev)?ev:'使用中'):'',
+      event:fx?(FX_ST.includes(ev)||FX_OLD.includes(ev)?ev:'使用中'):'',
       /* 種類和保養大項都是使用者開的,不認得的照原樣留著——
          別台裝置同步下來的種類本機可能還沒有,默默改掉就找不回來了 */
       kind:fx&&typeof o.kind==='string'?o.kind:'',
@@ -1338,9 +1347,17 @@ function fixtures(items){
     return {key,code:last.code,kind:last.kind,sta:last.sta,mac:last.mac,st:last.event,
       why:last.text,since:last.at,last,evs,dirty:evs.some(e=>e.dirty)}});
 }
-const byCode=(a,b)=>a.key.localeCompare(b.key,'zh-Hant',{numeric:true});
+/* 照編號裡的數字大小排,不照開頭字母(使用者要求):B1001、Y0051、R0097 混在一起照數字走。
+   數字一樣才比字母 */
+const codeNum=c=>{const m=String(c||'').match(/\d+/); return m?parseInt(m[0],10):Infinity};
+const byCode=(a,b)=>codeNum(a.code)-codeNum(b.code)||a.key.localeCompare(b.key,'zh-Hant',{numeric:true});
+/* 編號開頭的字母用淺底色分(B 藍、Y 黃、R 紅…),一眼分得出是哪一批。只是淺底,字維持深色 */
+const PFX_BG={B:'#DCE8F7',Y:'#FBF0C9',R:'#F8DCDC',G:'#DDF0E2',P:'#ECE1F5',T:'#DFF1F1'};
+const PFX_ALT=['#E8E4F7','#F3E6D6','#E0EDF0','#F0E0EA'];
+const pfxBg=c=>{const k=(String(c||'').match(/^[A-Z]+/)||[''])[0]; if(!k) return '';
+  return PFX_BG[k[0]]||PFX_ALT[k.charCodeAt(0)%PFX_ALT.length]};
 const FX_BAD=['NG','送修中','待驗證','待報廢'];   // 這幾個是「要處理」的,排上面、一張一張攤開
-const FX_OK=['備用','使用中','已報廢'];            // 這幾個收成一格一格
+const FX_OK=['使用中','515','備用','已報廢'];            // 這幾個收成一格一格
 const fxDays=f=>{const d=days(f.since); return d===0?'今天':`${d} 天`};
 const fxHot=f=>f.st==='NG'||(FX_BAD.includes(f.st)&&days(f.since)>=FX_DAYS_HOT);
 function cardFx(f,ex){
@@ -1362,7 +1379,7 @@ function cardFx(f,ex){
   const st=FX_OK.includes(f.st)?`${f.st} · `:'';
   return `<div class="item"><div class="bar ${macColor(f.mac)}"></div><div style="flex:1;min-width:0">
     <div class="body" data-tap="fx:${esc(f.key)}"><div class="meta">
-      <span class="code big">${esc(f.code||'無編號')}</span>${loc(f)}
+      <span class="code big"${pfxBg(f.code)?` style="background:${pfxBg(f.code)};color:var(--ink)"`:''}>${esc(f.code||'無編號')}</span>${loc(f)}
       ${f.dirty?'<span class="pin">待上傳</span>':''}
       <span class="stale ${fxHot(f)?'hot':''}">${st}${fxDays(f)}</span>
     </div>${why}</div>${body}</div></div>`;
@@ -1376,18 +1393,21 @@ function renderFx(L,C){
     const k=catLabel(sub);
     L.innerHTML=`<div class="empty">${fltOn()?`這個範圍沒有${esc(k)}。`
       :`還沒有${esc(k)}。<br>按右下角加第一支。`}</div>`; return}
-  let h='';
+  /* 最上面一排總覽:每個狀態幾支,點了跳到那一段(使用者要求,不用往下滑才知道全貌) */
+  const order=['使用中','NG','送修中','待驗證','待報廢','515','備用','已報廢'];
+  let h=`<div class="fxsum">${order.filter(s=>fs.some(f=>f.st===s)).map(s=>
+    `<a class="fxs" data-jump="fxg-${s}"><span class="sdot s-${s}"></span>${s}<b>${fs.filter(f=>f.st===s).length}</b></a>`).join('')}</div>`;
   for(const s of [...FX_BAD,...FX_OK]){
-    // 要處理的那幾類放最久的在上面:擺越久越該被看到
+    // 每一段裡照編號數字排(使用者要求),不再把擺最久的排上面——卡片右邊仍寫著擺了幾天
     const v=fs.filter(f=>f.st===s);
     if(!v.length) continue;
-    h+=`<div class="mhead"><span class="sdot s-${s}"></span>${s} <span>· ${v.length}</span></div>`;
+    h+=`<div class="mhead" id="fxg-${s}"><span class="sdot s-${s}"></span>${s} <span>· ${v.length}</span></div>`;
     if(FX_BAD.includes(s)){
-      h+=v.sort((a,b)=>a.since-b.since).map(f=>cardFx(f,open==='fx:'+f.key)).join('');
+      h+=v.map(f=>cardFx(f,open==='fx:'+f.key)).join('');
     }else{
       const o=v.find(f=>open==='fx:'+f.key);
       if(o) h+=cardFx(o,true);
-      h+=`<div class="grid">${v.map(f=>`<div class="g${s==='已報廢'?' off':''}" data-tap="fx:${esc(f.key)}">${
+      h+=`<div class="grid">${v.map(f=>`<div class="g${s==='已報廢'?' off':''}" data-tap="fx:${esc(f.key)}"${pfxBg(f.code)&&s!=='已報廢'?` style="background:${pfxBg(f.code)}"`:''}>${
         esc(f.code||'無編號')}${f.dirty?'<span class="pdot"></span>':''}</div>`).join('')}</div>`;
     }
   }
@@ -1426,7 +1446,7 @@ function tileInfo(key,scoped){
     const parts=FX_BAD.filter(s=>n(s)).map(s=>`<span class="sdot s-${s}"></span>${s} ${n(s)}`);
     return {badge:need,hot:need>0,
       big:need?`${need}<small>支待處理</small>`:`${live.length}<small>支 · 都正常</small>`,
-      lines:[parts.length?parts.join(' &nbsp;'):`使用中 ${n('使用中')} · 備用 ${n('備用')}`],more:''};
+      lines:[parts.length?parts.join(' &nbsp;'):`使用中 ${n('使用中')}${n('515')?` · 515 ${n('515')}`:''}`],more:''};
   }
   const recs=scoped.filter(i=>i.cat===key).sort((a,b)=>b.at-a.at), last=recs.find(i=>i.at<=Date.now())||recs[0];
   const lastLine=last?`<b>${md(last.at)}</b> ${last.major?esc(shortM(last.major))+' · ':''}${esc(last.text||last.minors.join('、')||'')}`
@@ -2087,6 +2107,8 @@ $('list').onclick=async e=>{
       toast(act==='已完成'?`完成於 ${md(Date.now())}`:'改為'+act);
     }
     Sync.push(); return}
+  const j=e.target.closest('[data-jump]');
+  if(j){const el=document.getElementById(j.dataset.jump); if(el) el.scrollIntoView({behavior:'smooth',block:'start'}); return}
   const t=e.target.closest('[data-tap]');
   if(t){const id=t.dataset.tap; open=open===id?null:id; render()}};
 
@@ -2510,7 +2532,7 @@ async function buildSheets(){
   const items=await Data.list();
   const D=t=>t?{v:t,date:true}:'';
   const where=i=>[i.sta||'',i.mac||''];
-  const FXS={NG:'bad',送修中:'warn',待驗證:'info',待報廢:'mute',使用中:'ok',備用:'',已報廢:'mute'};
+  const FXS={NG:'bad',送修中:'warn',待驗證:'info',待報廢:'mute',使用中:'ok',515:'warn',備用:'',已報廢:'mute'};
   const sheets=[], sum=[];
   // ---- 待辦 ----
   const todos=items.filter(i=>i.family==='待辦').sort((a,b)=>(a.status===b.status?0:a.status==='已完成'?1:-1)||a.order-b.order);
