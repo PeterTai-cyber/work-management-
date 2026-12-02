@@ -1079,13 +1079,15 @@ const Sync={online:true,busy:false,cfg:null,last:null,err:'',fails:0,retryAt:0,m
         return g.last;
       }
       if(g.last) continue;   // 後端收到了,還在寫,繼續等
-      if(++miss>=3&&!resent){
+      // 舊版後端不會記 pending,寫的時候問不到東西;等滿 60 秒還問不到才重送,
+      // 不然沒更新後端的人還是會撞到「鎖定逾時」
+      if(++miss&&Date.now()-t0>60e3&&!resent){
         resent=true; miss=0;
         const ac2=new AbortController(), to2=setTimeout(()=>ac2.abort(),45000);
         try{await fetch(this.cfg.url,{method:'POST',mode:'no-cors',headers:H,body:payload,signal:ac2.signal})}
         catch(_){clearTimeout(to2); throw new Error('連不到 Google。確認手機網路,或網址有沒有貼錯')}
         clearTimeout(to2);
-      }else if(resent&&miss>=6) break;
+      }else if(resent&&miss>=20) break;
     }
     throw new Error('送出去了,但等不到後端確認。稍後會自動重試');
   },
