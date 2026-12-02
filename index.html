@@ -1379,14 +1379,14 @@ function cardFx(f,ex){
   const st=FX_OK.includes(f.st)?`${f.st} · `:'';
   return `<div class="item"><div class="bar ${macColor(f.mac)}"></div><div style="flex:1;min-width:0">
     <div class="body" data-tap="fx:${esc(f.key)}"><div class="meta">
-      <span class="code big"${pfxBg(f.code)?` style="background:${pfxBg(f.code)};color:var(--ink)"`:''}>${esc(f.code||'無編號')}</span>${loc(f)}
+      <span class="code big"${pfxBg(f.code)?` style="background:${pfxBg(f.code)};color:var(--ink)"`:''}>${esc(f.code||'無編號')}</span>${f.sta?`<span class="loc"><em>${f.sta}</em></span>`:""}
       ${f.dirty?'<span class="pin">待上傳</span>':''}
       <span class="stale ${fxHot(f)?'hot':''}">${st}${fxDays(f)}</span>
     </div>${why}</div>${body}</div></div>`;
 }
 function renderFx(L,C){
-  const fs=fixtures(all).filter(f=>matchF(f.sta,flt.sta)&&matchF(f.mac,flt.mac)
-    &&f.kind===subKind()).sort(byCode);
+  // 治工具只分站別,機台篩選在這一頁不作用(選單也藏起來)
+  const fs=fixtures(all).filter(f=>matchF(f.sta,flt.sta)&&f.kind===subKind()).sort(byCode);
   const live=fs.filter(f=>f.st!=='已報廢'), need=live.filter(f=>FX_BAD.includes(f.st)).length;
   C.textContent=`共 ${live.length} 支`+(need?` · 待處理 ${need}`:'');
   if(!fs.length){
@@ -1765,9 +1765,9 @@ function renderFbar(){
   let h=`<select class="fsel${flt.sta?' on':''}" id="fSta">${
       opt('','全部站別',flt.sta)}${STA.map(x=>opt(x,x,flt.sta)).join('')}${
       opt(NONE,'未指定站別',flt.sta)}</select>`
-    +`<select class="fsel${flt.mac?' on':''}" id="fMac">${
+    +(fam==='紀錄'&&subKind()!==null?'':`<select class="fsel${flt.mac?' on':''}" id="fMac">${
       opt('','全部機台',flt.mac)}${macs.map(x=>opt(x,x,flt.mac)).join('')}${
-      opt(NONE,'未指定機台',flt.mac)}</select>`;
+      opt(NONE,'未指定機台',flt.mac)}</select>`);
   if(fam==='待辦'&&sub==='已完成')
     h+=`<select class="fsel${flt.cat?' on':''}" id="fCat">${
       opt('','全部類別',flt.cat)}${FAM.待辦.cats.map(c=>opt(c,c,flt.cat)).join('')}</select>`;
@@ -1781,7 +1781,7 @@ function renderFbar(){
   F.innerHTML=h;
   const fm=$('fMaj'); if(fm) fm.onchange=e=>{pmMajor=e.target.value==='__all__'?null:e.target.value; open=null; render()};
   $('fSta').onchange=e=>{flt.sta=e.target.value; flt.mac=''; open=null; render()};
-  $('fMac').onchange=e=>{flt.mac=e.target.value; open=null; render()};
+  const fmc=$('fMac'); if(fmc) fmc.onchange=e=>{flt.mac=e.target.value; open=null; render()};
   const fc=$('fCat'); if(fc) fc.onchange=e=>{flt.cat=e.target.value; open=null; render()};
   const cl=$('fClr'); if(cl) cl.onclick=()=>{flt.sta=flt.mac=flt.cat=flt.major=''; pmMajor=null; open=null; render()};
 }
@@ -2130,7 +2130,7 @@ function renderForm(){
   const fx=isFx(form.family,form.cat), pm=isPm(form.family,form.cat), q=form.quick;
   // 治工具:編號、種類、狀態。快速改狀態時這些都已經定了,只問「為什麼」
   $('rFx').style.display=fx&&!q?'flex':'none';
-  $('rKind').style.display=fx&&!q?'flex':'none';
+  $('rKind').style.display=fx&&!q&&!form.lock?'flex':'none';
   $('rSt').style.display=fx&&!q?'flex':'none';
   const kinds=[...new Set([...Opts.kinds,...(form.kind?[form.kind]:[])])];
   $('pKind').innerHTML=kinds.map(k=>sp('kind',k,esc(k))).join('')+plus('kind');
@@ -2155,9 +2155,10 @@ function renderForm(){
   $('rDate').style.display=DATED.includes(form.family)?'flex':'none';   // 待辦用建立時間,不給改
   /* 類別那一列:調查只有一種,藏起來;紀錄在編輯時也藏起來——
      治工具、保養、備品的欄位完全不同,編到一半換類別只會做出壞掉的組合 */
-  $('pCat').parentNode.style.display=sv||(form.family==='紀錄'&&ed)||q?'none':'flex';
+  $('pCat').parentNode.style.display=sv||(form.family==='紀錄'&&ed)||q||form.lock?'none':'flex';
   $('pSta').parentNode.style.display=q?'none':'flex';
-  $('pMac').parentNode.style.display=q?'none':'flex';
+  // 治工具只分站別(使用者要求:掛籃都在主線,不用選機台),存的時候機台一律是主線
+  $('pMac').parentNode.style.display=q||fx?'none':'flex';
 
   const noun=form.family==='待辦'?'待辦':fx?(form.kind||'治工具'):form.family==='紀錄'?catLabel(form.cat):sv?'調查':'進度';
   $('mtitle').textContent=q?`${form.code} → ${form.event}`:(ed?'編輯':'新增')+noun;
@@ -2170,6 +2171,9 @@ function renderForm(){
 }
 function openForm(it){
   form.quick=false; form.adding='';
+  /* 在紀錄的某一類裡按＋,類別就是這一類,不再列出其他類別(使用者要求:在掛籃按新增,
+     不要冒出重大異常、更換備品)。治工具連種類也定了。只有從紀錄首頁進來才給選 */
+  form.lock=!it&&fam==='紀錄'&&!!sub;
   if(it){
     form.id=it.id; form.family=it.family; form.cat=it.cat; form.sta=it.sta;
     form.mac=it.mac; form.code=it.code; form.event=it.event||'使用中';
@@ -2268,6 +2272,7 @@ $('save').onclick=async()=>{
     // 編號一律轉大寫。b-13 和 B-13 若分成兩支,NG 頻率就永遠算不對。
     form.code=(form.quick?form.code:elCode.value).trim().toUpperCase();
     if(!form.code) return fail('治工具要填編號,才追得到這一支',elCode);
+    if(!form.quick) form.mac='主線';   // 治工具不選機台,一律主線
     if(FX_ASK[form.event]&&!t) return fail(`${form.event} 要寫${FX_ASK[form.event].replace(/[??]$/,'')}`,elTxt);
     const cur=fixtures(all).find(f=>f.code===form.code);
     if(!form.id&&!form.quick&&cur)
