@@ -270,7 +270,7 @@ nav div b{display:block;font-size:11px;font-weight:600;opacity:.6;font-variant-n
 .text.muted{color:#A6B0AC;font-size:14px}
 .sdot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:6px;vertical-align:0}
 .s-NG{background:#B02D2D}.s-送修中{background:#B0600D}.s-待驗證{background:#2B5CA6}
-.s-待報廢{background:#7A8B86}.s-備用{background:#5A7A14}.s-515{background:#C9661E}.s-使用中{background:#146B4F}.s-已報廢{background:#C2C9C5}
+.s-待報廢{background:#7A8B86}.s-備用{background:#5A7A14}.s-515{background:#C9661E}.s-起鍍框{background:#7B4FA8}.s-使用中{background:#146B4F}.s-已報廢{background:#C2C9C5}
 /* 正常的(使用中、備用)收成一格一格的編號,不佔版面——有問題的才是主角 */
 .grid{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px}
 .fxsum{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 6px}
@@ -603,7 +603,7 @@ const macColor=m=>MAC_COLOR[m]||'m0';
 /* 「備用」換成「515」(使用者要求):他們的掛籃沒有在放備用的,另外有一批只做 515 板子才用的掛籃,
    要單獨看得到。舊資料裡的「備用」還是合法值(FX_OLD),不會被改成使用中;
    備註寫著 515 的備用,讀取時併到 515(第一次匯入盤點表時是放在備用) */
-const FX_ST=['使用中','515','NG','送修中','待驗證','待報廢','已報廢'];
+const FX_ST=['使用中','515','起鍍框','NG','送修中','待驗證','待報廢','已報廢'];   // 起鍍框:拿去當起鍍框用的掛籃,跟 515 一樣單獨一段
 const FX_OLD=['備用'];
 // 這幾個狀態的重點就是「為什麼」:壞哪裡、修什麼、怎麼驗。沒寫等於沒記。
 const FX_WHY={NG:'壞哪裡',送修中:'修什麼',待驗證:'怎麼驗',待報廢:'原因'};
@@ -1357,7 +1357,7 @@ const PFX_ALT=['#E8E4F7','#F3E6D6','#E0EDF0','#F0E0EA'];
 const pfxBg=c=>{const k=(String(c||'').match(/^[A-Z]+/)||[''])[0]; if(!k) return '';
   return PFX_BG[k[0]]||PFX_ALT[k.charCodeAt(0)%PFX_ALT.length]};
 const FX_BAD=['NG','送修中','待驗證','待報廢'];   // 這幾個是「要處理」的,排上面、一張一張攤開
-const FX_OK=['使用中','515','備用','已報廢'];            // 這幾個收成一格一格
+const FX_OK=['使用中','515','起鍍框','備用','已報廢'];            // 這幾個收成一格一格
 const fxDays=f=>{const d=days(f.since); return d===0?'今天':`${d} 天`};
 const fxHot=f=>f.st==='NG'||(FX_BAD.includes(f.st)&&days(f.since)>=FX_DAYS_HOT);
 function cardFx(f,ex){
@@ -1394,7 +1394,7 @@ function renderFx(L,C){
     L.innerHTML=`<div class="empty">${fltOn()?`這個範圍沒有${esc(k)}。`
       :`還沒有${esc(k)}。<br>按右下角加第一支。`}</div>`; return}
   /* 最上面一排總覽:每個狀態幾支,點了跳到那一段(使用者要求,不用往下滑才知道全貌) */
-  const order=['使用中','NG','送修中','待驗證','待報廢','515','備用','已報廢'];
+  const order=['使用中','NG','送修中','待驗證','待報廢','515','起鍍框','備用','已報廢'];
   let h=`<div class="fxsum">${order.filter(s=>fs.some(f=>f.st===s)).map(s=>
     `<a class="fxs" data-jump="fxg-${s}"><span class="sdot s-${s}"></span>${s}<b>${fs.filter(f=>f.st===s).length}</b></a>`).join('')}</div>`;
   for(const s of [...FX_BAD,...FX_OK]){
@@ -1446,7 +1446,7 @@ function tileInfo(key,scoped){
     const parts=FX_BAD.filter(s=>n(s)).map(s=>`<span class="sdot s-${s}"></span>${s} ${n(s)}`);
     return {badge:need,hot:need>0,
       big:need?`${need}<small>支待處理</small>`:`${live.length}<small>支 · 都正常</small>`,
-      lines:[parts.length?parts.join(' &nbsp;'):`使用中 ${n('使用中')}${n('515')?` · 515 ${n('515')}`:''}`],more:''};
+      lines:[parts.length?parts.join(' &nbsp;'):`使用中 ${n('使用中')}${n('515')?` · 515 ${n('515')}`:''}${n('起鍍框')?` · 起鍍框 ${n('起鍍框')}`:''}`],more:''};
   }
   const recs=scoped.filter(i=>i.cat===key).sort((a,b)=>b.at-a.at), last=recs.find(i=>i.at<=Date.now())||recs[0];
   const lastLine=last?`<b>${md(last.at)}</b> ${last.major?esc(shortM(last.major))+' · ':''}${esc(last.text||last.minors.join('、')||'')}`
@@ -2537,7 +2537,7 @@ async function buildSheets(){
   const items=await Data.list();
   const D=t=>t?{v:t,date:true}:'';
   const where=i=>[i.sta||'',i.mac||''];
-  const FXS={NG:'bad',送修中:'warn',待驗證:'info',待報廢:'mute',使用中:'ok',515:'warn',備用:'',已報廢:'mute'};
+  const FXS={NG:'bad',送修中:'warn',待驗證:'info',待報廢:'mute',使用中:'ok',515:'warn',起鍍框:'info',備用:'',已報廢:'mute'};
   const sheets=[], sum=[];
   // ---- 待辦 ----
   const todos=items.filter(i=>i.family==='待辦').sort((a,b)=>(a.status===b.status?0:a.status==='已完成'?1:-1)||a.order-b.order);
