@@ -1053,8 +1053,8 @@ const Sync={online:true,busy:false,cfg:null,last:null,err:'',fails:0,retryAt:0,m
     let res=null;
     /* 一定要有時限。收訊不穩、或 app 被切到背景時,fetch 可能永遠不回來也不報錯,
        busy 就一直是 true,同步列永遠停在「同步中…」,之後的每一輪也都被擋掉。
-       逾時就跟讀不到回應一樣處理:no-cors 再送一次,再去問後端收到沒 */
-    const ac=new AbortController(), to=setTimeout(()=>ac.abort(),45000);
+       逾時就跟讀不到回應一樣處理:先去問後端收到沒,真的沒收到才再送 */
+    const ac=new AbortController(), to=setTimeout(()=>ac.abort(),90000);
     try{res=await fetch(this.cfg.url,{method:'POST',headers:H,body:payload,redirect:'follow',signal:ac.signal})}catch(_){}
     clearTimeout(to);
     if(res){
@@ -1063,20 +1063,29 @@ const Sync={online:true,busy:false,cfg:null,last:null,err:'',fails:0,retryAt:0,m
       return j;
     }
     if(navigator.onLine===false) throw new Error('手機沒有網路');
-    const ac2=new AbortController(), to2=setTimeout(()=>ac2.abort(),45000);
-    try{await fetch(this.cfg.url,{method:'POST',mode:'no-cors',headers:H,body:payload,signal:ac2.signal})}
-    catch(_){clearTimeout(to2); throw new Error('連不到 Google。確認手機網路,或網址有沒有貼錯')}
-    clearTimeout(to2);
-    // 寫進試算表要一點時間,隔一下問一次,最多問 8 次(約 20 秒)
-    for(let k=0;k<8;k++){
-      await new Promise(r=>setTimeout(r,k?2500:1200));
+    /* 讀不到回應(被擋掉、或逾時)多半是「送到了、只是回應沒回來」。
+       先拿 nonce 去問那一次收到沒;後端收到時會先記一筆「正在寫」(pending),看到就繼續等。
+       問了幾次都說沒這回事,才真的再送一次——
+       一收不到回應就重送的話,第二次會跟還在寫的第一次搶同一把鎖,變成「鎖定逾時」。 */
+    let resent=false, miss=0;
+    const t0=Date.now();
+    while(Date.now()-t0<180e3){
+      await new Promise(r=>setTimeout(r,miss||resent?3000:1200));
       const g=await this.jsonp({nonce});
       // 舊版後端只會回 JSON,瀏覽器不肯把它當 script 跑 → 一樣是載入失敗。兩種都指向「更新後端」
       if(g===null||g==='old') throw new Error('收不到後端的確認。請把最新版的程式重新貼到 Apps Script、改好密碼,再「部署 → 管理部署作業 → 編輯 → 版本選新版本 → 部署」');
-      if(g.last){
+      if(g.last&&!g.last.pending){
         if(!g.last.ok) throw new Error(g.last.error||'後端回報錯誤');
         return g.last;
       }
+      if(g.last) continue;   // 後端收到了,還在寫,繼續等
+      if(++miss>=3&&!resent){
+        resent=true; miss=0;
+        const ac2=new AbortController(), to2=setTimeout(()=>ac2.abort(),45000);
+        try{await fetch(this.cfg.url,{method:'POST',mode:'no-cors',headers:H,body:payload,signal:ac2.signal})}
+        catch(_){clearTimeout(to2); throw new Error('連不到 Google。確認手機網路,或網址有沒有貼錯')}
+        clearTimeout(to2);
+      }else if(resent&&miss>=6) break;
     }
     throw new Error('送出去了,但等不到後端確認。稍後會自動重試');
   },
@@ -1098,7 +1107,7 @@ const Sync={online:true,busy:false,cfg:null,last:null,err:'',fails:0,retryAt:0,m
   // 設定時按「測試」:只問一聲,不送資料
   async ping(cfg){const keep=this.cfg; this.cfg=cfg; try{return await this.post({ping:true})}finally{this.cfg=keep}},
   async push(force){
-    if(this.busy&&Date.now()-this.busyAt>180e3) this.busy=false;   // 最後一道保險:卡超過 3 分鐘就放行重送
+    if(this.busy&&Date.now()-this.busyAt>330e3) this.busy=false;   // 最後一道保險:卡超過 5 分半(比一次同步最久的等待還長)就放行重送
     if(this.busy||!this.cfg||!this.on) return;
     if(!force&&Date.now()<this.retryAt) return;
     const q=await Data.pending();

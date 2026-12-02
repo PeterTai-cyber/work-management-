@@ -43,8 +43,10 @@ function doPost(e) {
     if (PASSWORD === '請改成你自己的密碼') return done({ ok: false, error: '後端還沒改密碼:打開 Apps Script,把 PASSWORD 改掉再重新部署' });
     if (body.password !== PASSWORD) return done({ ok: false, error: '密碼不對' });
     if (body.ping) return done({ ok: true, rows: rawCount() });
+    // 先記一筆「收到了,正在寫」:手機問的時候就知道要繼續等,不會以為沒送到又重送一次
+    if (body.nonce) PropertiesService.getScriptProperties().setProperty('LAST', JSON.stringify({ nonce: body.nonce, at: Date.now(), pending: true }));
     const lock = LockService.getScriptLock();
-    lock.waitLock(30000);   // 兩次同步撞在一起時排隊,不要互相蓋
+    lock.waitLock(150000);   // 兩次同步撞在一起時排隊,不要互相蓋。等久一點:上一次可能還在畫表
     try {
       const n = upsertRaw(body.items || []);
       if (Array.isArray(body.sheets)) writeSheets(body.sheets);
@@ -105,12 +107,21 @@ function writeSheets(sheets) {
   const ss = SpreadsheetApp.getActive();
   const props = PropertiesService.getDocumentProperties();
   const before = JSON.parse(props.getProperty('SHEETS') || '[]');
+  const hashes = JSON.parse(props.getProperty('HASH') || '{}'), now = {};
   const names = [];
   sheets.forEach((sh, idx) => {
     const name = String(sh.name).slice(0, 90);
     names.push(name);
-    let ws = ss.getSheetByName(name) || ss.insertSheet(name);
-    ss.setActiveSheet(ws); ss.moveActiveSheet(idx + 1);
+    /* 內容沒變的表不重畫。整本重畫很慢(每張都要清掉、填值、上色),
+       慢到手機等不到回應、又送一次,兩次搶同一把鎖就變成「鎖定逾時」。
+       通常一次只改一兩筆,真的要重畫的也只有那一兩張 */
+    const h = Utilities.base64Encode(Utilities.computeDigest(Utilities.DigestAlgorithm.MD5, JSON.stringify(sh), Utilities.Charset.UTF_8));
+    now[name] = h;
+    let ws = ss.getSheetByName(name);
+    const fresh = !ws;
+    if (!ws) ws = ss.insertSheet(name);
+    if (ws.getIndex() !== idx + 1) { ss.setActiveSheet(ws); ss.moveActiveSheet(idx + 1); }
+    if (!fresh && hashes[name] === h) return;
     const ncol = Math.max(1, sh.cols.length);
     const grid = (sh.noHeader ? [] : [sh.cols.map(c => ({ v: c.h, s: 'h' }))]).concat(sh.rows);
     const vals = [], bg = [], fg = [], wt = [], fmt = [], wrap = [];
@@ -147,5 +158,5 @@ function writeSheets(sheets) {
   // 以前畫過、這次沒有的表(例如類別被刪了)才拿掉
   before.filter(n => names.indexOf(n) < 0).forEach(n => { const ws = ss.getSheetByName(n); if (ws) ss.deleteSheet(ws); });
   props.setProperty('SHEETS', JSON.stringify(names));
-  ss.setActiveSheet(ss.getSheetByName(names[0]));
+  props.setProperty('HASH', JSON.stringify(now));
 }
