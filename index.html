@@ -277,10 +277,22 @@ nav div b{display:block;font-size:11px;font-weight:600;opacity:.6;font-variant-n
 .fxs{display:inline-flex;align-items:center;padding:7px 11px;border:1px solid var(--line);border-radius:999px;background:var(--card);
   font-size:14px;font-weight:700;color:var(--ink);cursor:pointer;text-decoration:none}
 .fxs.stkb{border-color:var(--teal);color:var(--teal)}
-.stkbar{position:sticky;top:0;z-index:3;background:var(--bg);padding:4px 0 8px}
+/* 盤點畫面上方不黏住、不放按鈕(使用者嫌擋到),結束鈕放在清單最下面 */
 .stkp{height:6px;border-radius:3px;background:var(--line);overflow:hidden;margin-bottom:8px}
 .stkp i{display:block;height:100%;background:var(--teal)}
 #stkq{width:100%;font-size:18px;padding:10px 12px;margin-bottom:8px}
+.stkend{display:block;width:100%;margin:18px 0 8px;padding:15px;border-radius:12px;border:0;background:var(--teal);color:#fff;font-size:16px;font-weight:800;font-family:inherit}
+.stkback{display:block;width:100%;margin:0 0 12px;padding:13px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--ink);font-size:15px;font-weight:700;font-family:inherit}
+.g.sg.chg{opacity:.8;outline:2px dashed #B0600D;outline-offset:-2px}
+.stkhist{margin:0 2px 8px;font-size:13px;color:var(--mute);display:flex;flex-wrap:wrap;gap:4px;align-items:center;cursor:pointer}
+.stkhist b{color:var(--ink)}.stkhist span{margin-left:auto;color:var(--teal);font-weight:700}
+.rsum{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:4px 0 10px}
+.rsum div{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px;text-align:center;font-size:13px;color:var(--mute)}
+.rsum b{display:block;font-size:24px;color:var(--ink)}.rsum .bad b{color:#B02D2D}.rsum .warn b{color:#B0600D}
+.rrow{display:flex;align-items:center;gap:10px;padding:10px 12px;margin-bottom:6px;background:var(--card);border:1px solid var(--line);border-radius:12px;font-size:14px}
+.rrow input[type=checkbox]{width:22px;height:22px;flex:none;accent-color:var(--teal)}
+.rrow .rft{flex:1;min-width:0}.rrow .rft small{display:block;color:var(--mute);font-size:12.5px;margin-top:2px}
+.rrow select.fsel{flex:none;width:auto;max-width:44%}
 .stkacts{display:flex;gap:8px}
 .stkacts button{flex:1;padding:12px;border-radius:10px;font-size:15px;font-weight:700;font-family:inherit;border:1px solid var(--line);background:var(--card);color:var(--ink)}
 .stkacts button.save{background:var(--teal);border-color:var(--teal);color:#fff}
@@ -1398,102 +1410,186 @@ function cardFx(f,ex){
 /* ===== 盤點模式(使用者要求) =====
    幾個月一次,在線上看到哪一顆就點哪一顆(順序是亂的,不照編號走)。
    - 點一下 = 確認「狀態沒變」,那一格移到下面「已確認」,上面只留還沒點的——點完就放旁邊
-   - 上面有一格打數字的,打 1032 就只剩 B1032,在一堆格子裡找得到
-   - 狀態不對:確認後提示上有「改狀態」,或點下面已確認的那一格改
-   - NG、待驗證另外一段,點了問「還是 NG / 修好了 / 改別的」
-   - 結束時列出沒點到的。整次盤點存一筆(meta `stocks`),只有狀態真的變的才各自多一筆事件,
-     點 70 顆不會變成 70 筆要同步的資料。進行中的存在 `stkDraft`,鎖螢幕、切 app 回來都還在 */
-let stk=null, stkView=false, stocks=[];
+   - 上面打數字找編號。上方不黏住、沒有一排按鈕擋著(使用者嫌擋到不好點);結束鈕在清單最下面,
+     離開用返回手勢,進度留著
+   - **盤點中看到的狀態先記在盤點裡,不直接改**。結束後出一份報告:原本 vs 盤點不一樣的跳出來,
+     每一筆問要不要更正;沒點到的也問要不要改。按「套用」才真的記事件
+   - 報告整份存在 meta `stocks`(原本、盤點、沒點到、哪些有更正),之後在掛籃頁點「盤點紀錄」查得到。
+     整次只存一筆,只有決定更正的才各自記一筆事件。進行中的存在 `stkDraft`,鎖螢幕、重開都還在 */
+let stk=null, stkView=false, stkRep=null, stkLog=null, stkLogSub='', stocks=[];
+const stkSt=v=>v&&typeof v==='object'?v.st:v;           // 舊格式 res 存字串,新格式存 {st,why}
+const stkWhy=v=>v&&typeof v==='object'?(v.why||''):'';
 const stkSave=async()=>{await Store.setMeta('stkDraft',stk)};
 async function stkLoad(){
   const d=await Store.getMeta('stkDraft'); stk=d&&d.kind&&d.done?d:null;
+  if(stk&&!stk.orig) stk.orig={};
   const s=await Store.getMeta('stocks'); stocks=Array.isArray(s)?s:[];
 }
 function lastStkLine(){
-  const k=subKind(), l=stocks.filter(x=>x.kind===k).sort((a,b)=>b.at-a.at)[0];
-  return l?`<div class="thint" style="margin:0 2px 6px">上次盤點 ${fullDate(l.at)}(${agoTxt(days(l.at))})· 確認 ${Object.keys(l.res).length} 支${l.missed.length?` · 沒點到 ${l.missed.length}`:''}</div>`:'';
+  const k=subKind(), mine=stocks.filter(x=>x.kind===k).sort((a,b)=>b.at-a.at), l=mine[0];
+  return l?`<div class="stkhist" data-stk="log">上次盤點 <b>${fullDate(l.at)}</b>(${agoTxt(days(l.at))})· 確認 ${Object.keys(l.res).length}${
+    l.missed.length?` · 沒點到 ${l.missed.length}`:''}${(l.diff||[]).length?` · 不一樣 ${(l.diff||[]).length}`:''}<span>盤點紀錄 ${mine.length} 次 ›</span></div>`:'';
 }
+const stkTile=(code,st,cls='')=>`<div class="g sg${cls}" data-stkc="${esc(code)}" data-q="${esc(code)}"${pfxBg(code)?` style="background:${pfxBg(code)}"`:''}>${
+  esc(code)}<i class="sdot s-${st}"></i></div>`;
 function renderStk(L,C,fs){
   const live=fs.filter(f=>f.st!=='已報廢'), done=stk.done;
   const todo=live.filter(f=>!done[f.code]), ok=live.filter(f=>done[f.code]);
   C.textContent=`已確認 ${ok.length} / ${live.length}`;
-  const tile=(f,cls='')=>`<div class="g sg${cls}" data-stkc="${esc(f.code)}" data-q="${esc(f.code)}"${pfxBg(f.code)?` style="background:${pfxBg(f.code)}"`:''}>${
-    esc(f.code)}<i class="sdot s-${f.st}"></i></div>`;
   const good=todo.filter(f=>!FX_BAD.includes(f.st)), bad=todo.filter(f=>FX_BAD.includes(f.st));
-  let h=`<div class="stkbar"><div class="stkp"><i style="width:${live.length?Math.round(ok.length/live.length*100):0}%"></i></div>
-    <input id="stkq" class="oin" inputmode="numeric" placeholder="打編號找,例:1032" autocomplete="off">
-    <div class="stkacts"><button data-stk="back">先離開</button><button class="save" data-stk="end">結束盤點</button></div></div>`;
-  const groups=[...new Set(good.map(f=>f.st))];
-  if(!todo.length) h+=`<div class="empty">全部點完了。按「結束盤點」存起來。</div>`;
-  for(const st of ['使用中','515','起鍍框','備用'].filter(x=>groups.includes(x))){
-    const v=good.filter(f=>f.st===st);
-    h+=`<div class="mhead"><span class="sdot s-${st}"></span>${st} 還沒點 <span>· ${v.length}</span></div><div class="grid">${v.map(f=>tile(f)).join('')}</div>`;
+  let h=`<div class="stkp"><i style="width:${live.length?Math.round(ok.length/live.length*100):0}%"></i></div>
+    <input id="stkq" class="oin" inputmode="numeric" placeholder="打編號找,例:1032" autocomplete="off">`;
+  if(!todo.length) h+=`<div class="empty">全部點完了。按最下面「結束盤點,看報告」。</div>`;
+  for(const st of ['使用中','515','起鍍框','備用']){
+    const v=good.filter(f=>f.st===st); if(!v.length) continue;
+    h+=`<div class="mhead"><span class="sdot s-${st}"></span>${st} 還沒點 <span>· ${v.length}</span></div><div class="grid">${v.map(f=>stkTile(f.code,f.st)).join('')}</div>`;
   }
-  if(bad.length) h+=`<div class="mhead">要另外看的(NG、待驗證…)<span>· ${bad.length}</span></div>
-    <div class="thint" style="margin:0 2px 6px">點了問你:維持原狀,還是修好了、改別的。</div><div class="grid">${bad.map(f=>tile(f)).join('')}</div>`;
-  if(ok.length) h+=`<div class="mhead">已確認 <span>· ${ok.length}</span></div>
-    <div class="thint" style="margin:0 2px 6px">點錯了或狀態要改,點那一格。</div><div class="grid">${ok.map(f=>tile(f,' done')).join('')}</div>`;
+  if(bad.length) h+=`<div class="mhead">要另外看的(NG、待驗證…)<span>· ${bad.length}</span></div><div class="grid">${bad.map(f=>stkTile(f.code,f.st)).join('')}</div>`;
+  if(ok.length) h+=`<div class="mhead">已確認 <span>· ${ok.length}</span></div><div class="grid">${
+    ok.map(f=>{const v=done[f.code], ch=stkSt(v)!==f.st; return stkTile(f.code,stkSt(v),' done'+(ch?' chg':''))}).join('')}</div>`;
+  h+=`<button class="stkend" data-stk="end">結束盤點,看報告</button>
+    <div class="thint" style="text-align:center">要先去做別的事:用返回手勢離開,進度會留著</div>`;
   L.innerHTML=h;
   const q=$('stkq');
   // 打字時只藏格子,不重畫——重畫會把輸入框換掉,鍵盤就收起來了
   q.oninput=()=>{const v=q.value.trim().toUpperCase();
     L.querySelectorAll('[data-q]').forEach(el=>el.style.display=!v||el.dataset.q.includes(v)?'':'none')};
 }
-// 盤點裡改狀態:跟卡片上改狀態同一條路(記一筆事件),要原因的照樣問
-async function stkSet(f,st){
-  let text='';
-  if(FX_ASK[st]){
-    const r=await ask({title:`${f.code} → ${st}`,placeholder:FX_ASK[st],ok:'確定',check:v=>v?null:`${st} 要寫${FX_ASK[st].replace(/[??]$/,'')}`});
-    if(!r) return false; text=r.value;
-  }
-  await Data.add({family:'紀錄',cat:'治工具',code:f.code,kind:f.kind,sta:f.sta,mac:f.mac||'主線',event:st,text});
-  return true;
-}
-async function stkChange(f){
-  const st=await choose({title:`${f.code} 改成什麼?`,msg:`目前:${esc(f.st)}${f.why?` · ${esc(f.why)}`:''}`,
-    choices:FX_ST.filter(x=>x!==f.st).map(x=>({label:x,value:x,danger:x==='已報廢'}))});
+// 盤點中改狀態:只記在盤點裡,報告時才決定要不要真的改
+async function stkPick(f,cur){
+  const st=await choose({title:`${f.code} 現在是什麼狀態?`,msg:`原本:${esc(f.st)}${f.why?` · ${esc(f.why)}`:''}`,
+    choices:FX_ST.filter(x=>x!==cur).map(x=>({label:x,value:x,danger:x==='已報廢'}))});
   if(!st) return;
-  if(await stkSet(f,st)){stk.done[f.code]=st; await stkSave(); await render(); toast(`${f.code} → ${st}`); Sync.push()}
+  let why='';
+  if(FX_ASK[st]){
+    const r=await ask({title:`${f.code} → ${st}`,placeholder:FX_ASK[st],ok:'確定',value:st===f.st?f.why:'',
+      check:v=>v?null:`${st} 要寫${FX_ASK[st].replace(/[??]$/,'')}`});
+    if(!r) return; why=r.value;
+  }
+  stk.done[f.code]={st,why}; await stkSave(); await render();
+  toast(st===f.st?`${f.code} 確認 · ${st}`:`${f.code} 記成 ${st}(報告時再決定要不要改)`);
 }
 async function stkTap(code){
   const f=fixtures(all).find(x=>x.code===code&&x.kind===stk.kind); if(!f) return;
   const q=$('stkq'); if(q) q.value='';
-  if(stk.done[code]){   // 已確認的:取消或改狀態
-    const a=await choose({title:code,msg:`已確認:${esc(f.st)}`,choices:[{label:'改狀態',value:'ch'},{label:'取消確認(放回沒點的)',value:'undo'}]});
+  const cur=stk.done[code];
+  if(cur){
+    const a=await choose({title:code,msg:`盤點記的:${esc(stkSt(cur))}${stkWhy(cur)?` · ${esc(stkWhy(cur))}`:''}`,
+      choices:[{label:'改成別的狀態',value:'ch'},{label:'取消確認(放回沒點的)',value:'undo'}]});
     if(a==='undo'){delete stk.done[code]; await stkSave(); render()}
-    if(a==='ch') await stkChange(f);
+    if(a==='ch') await stkPick(f,stkSt(cur));
     return}
   if(FX_BAD.includes(f.st)){
     const a=await choose({title:`${code} · ${f.st}`,msg:esc(f.why||''),
-      choices:[{label:`維持 ${f.st}`,value:'keep'},{label:'修好了 → 使用中',value:'ok'},{label:'改別的狀態',value:'ch'}]});
-    if(a==='keep'){stk.done[code]=f.st; await stkSave(); render()}
-    if(a==='ok'&&await stkSet(f,'使用中')){stk.done[code]='使用中'; await stkSave(); await render(); toast(`${code} → 使用中`); Sync.push()}
-    if(a==='ch') await stkChange(f);
+      choices:[{label:`還是 ${f.st}`,value:'keep'},{label:'修好了 → 使用中',value:'ok'},{label:'其他狀態',value:'ch'}]});
+    if(a==='keep'){stk.done[code]={st:f.st,why:f.why}; await stkSave(); render()}
+    if(a==='ok'){stk.done[code]={st:'使用中',why:''}; await stkSave(); await render(); toast(`${code} 記成使用中(報告時再決定要不要改)`)}
+    if(a==='ch') await stkPick(f,f.st);
     return}
-  stk.done[code]=f.st; await stkSave(); render();
-  toast(`${code} 確認 · ${f.st}`,{label:'改狀態',fn:()=>stkChange(fixtures(all).find(x=>x.code===code&&x.kind===stk.kind))});
+  stk.done[code]={st:f.st,why:f.why}; await stkSave(); render();
+  toast(`${code} 確認 · ${f.st}`,{label:'不對,改',fn:()=>stkPick(fixtures(all).find(x=>x.code===code&&x.kind===stk.kind),f.st)});
+}
+// 報告:跟「原本」比。原本 = 開始盤點那一刻的狀態(中途別處改過的,以開始時為準)
+function stkBuild(){
+  const k=stk.kind, live=fixtures(all).filter(f=>f.kind===k&&f.st!=='已報廢');
+  const origOf=f=>stk.orig[f.code]||{st:f.st,why:f.why};
+  const diff=[], same=[], missed=[];
+  for(const f of live){
+    const o=origOf(f), d=stk.done[f.code];
+    if(!d){missed.push({code:f.code,from:o.st,why:o.why,to:''}); continue}
+    if(d.st!==f.st) diff.push({code:f.code,from:f.st,fromWhy:f.why,to:d.st,why:d.why||'',fix:true});
+    else same.push(f.code);
+  }
+  const byN=(x,y)=>codeNum(x.code)-codeNum(y.code);
+  return {kind:k,diff:diff.sort(byN),same,missed:missed.sort(byN)};
+}
+function renderRep(L,C){
+  const R=stkRep; C.textContent='盤點報告';
+  const opt=(v,l,cur)=>`<option value="${esc(v)}"${v===cur?' selected':''}>${esc(l)}</option>`;
+  let h=`<div class="rsum"><div><b>${R.same.length}</b>跟原本一樣</div><div class="${R.diff.length?'bad':''}"><b>${R.diff.length}</b>不一樣</div><div class="${R.missed.length?'warn':''}"><b>${R.missed.length}</b>沒點到</div></div>`;
+  if(R.diff.length){
+    h+=`<div class="mhead">狀態不一樣 <span>· ${R.diff.length}</span></div><div class="thint" style="margin:0 2px 6px">打勾的會改成盤點看到的狀態,不打勾就維持原本。</div>`;
+    h+=R.diff.map((d,i)=>`<label class="rrow"><input type="checkbox" data-rfix="${i}"${d.fix?' checked':''}>
+      <span class="code big"${pfxBg(d.code)?` style="background:${pfxBg(d.code)};color:var(--ink)"`:''}>${esc(d.code)}</span>
+      <span class="rft"><span class="sdot s-${d.from}"></span>${esc(d.from)} → <span class="sdot s-${d.to}"></span><b>${esc(d.to)}</b>${d.why?`<small>${esc(d.why)}</small>`:''}</span></label>`).join('');
+  }
+  if(R.missed.length){
+    h+=`<div class="mhead">沒點到 <span>· ${R.missed.length}</span></div><div class="thint" style="margin:0 2px 6px">找不到的可以改狀態;不確定就留「不動」。</div>`;
+    h+=R.missed.map((m,i)=>`<div class="rrow"><span class="code big"${pfxBg(m.code)?` style="background:${pfxBg(m.code)};color:var(--ink)"`:''}>${esc(m.code)}</span>
+      <span class="rft"><span class="sdot s-${m.from}"></span>${esc(m.from)}</span>
+      <select class="fsel" data-rmiss="${i}">${opt('','不動',m.to)}${FX_ST.filter(x=>x!==m.from).map(x=>opt(x,'改 '+x,m.to)).join('')}</select></div>`).join('');
+  }
+  if(!R.diff.length&&!R.missed.length) h+=`<div class="empty">全部點到,狀態也都跟原本一樣。</div>`;
+  h+=`<button class="stkend" data-stk="apply">${R.diff.some(d=>d.fix)||R.missed.some(m=>m.to)?'套用更正,存成盤點紀錄':'存成盤點紀錄'}</button>
+    <button class="stkback" data-stk="resume">回去繼續點</button>`;
+  L.innerHTML=h;
+  L.querySelectorAll('[data-rfix]').forEach(el=>el.onchange=()=>{R.diff[+el.dataset.rfix].fix=el.checked; renderRep(L,C)});
+  L.querySelectorAll('[data-rmiss]').forEach(el=>el.onchange=()=>{R.missed[+el.dataset.rmiss].to=el.value; renderRep(L,C)});
+}
+async function stkApply(){
+  const R=stkRep, k=R.kind, now=Date.now(), applied=[];
+  const fsNow=new Map(fixtures(all).filter(f=>f.kind===k).map(f=>[f.code,f]));
+  const write=async(code,st,why)=>{const f=fsNow.get(code); if(!f) return;
+    await Data.add({family:'紀錄',cat:'治工具',code,kind:k,sta:f.sta,mac:f.mac||'主線',event:st,text:why||''}); applied.push(code)};
+  for(const d of R.diff) if(d.fix) await write(d.code,d.to,d.why);
+  for(const m of R.missed) if(m.to){
+    let why='';
+    if(FX_ASK[m.to]) why='盤點沒找到';
+    await write(m.code,m.to,why)}
+  const res={}; for(const [c,v] of Object.entries(stk.done)) res[c]={st:v.st,why:v.why||''};
+  stocks.push({at:now,start:stk.at,kind:k,res,orig:stk.orig,missed:R.missed.map(m=>m.code),
+    diff:R.diff.map(d=>({code:d.code,from:d.from,to:d.to,why:d.why,fixed:!!d.fix})),
+    missFix:R.missed.filter(m=>m.to).map(m=>({code:m.code,from:m.from,to:m.to}))});
+  await Store.setMeta('stocks',stocks); stk=null; stkView=false; stkRep=null; await stkSave();
+  Sync.metaDirty=true; await render(); toast(`盤點存好了${applied.length?` · 更正 ${applied.length} 支`:''}`); Sync.push();
+}
+// 盤點紀錄:清單 → 一次的報告
+function renderLog(L,C){
+  const k=subKind(), mine=stocks.filter(x=>x.kind===k).sort((a,b)=>b.at-a.at);
+  if(stkLog==='list'){
+    C.textContent=`盤點紀錄 ${mine.length} 次`;
+    L.innerHTML=mine.map(x=>`<div class="item"><div class="bar m0"></div><div style="flex:1;min-width:0"><div class="body" data-stklog="${x.at}">
+      <div class="meta"><b>${fullDate(x.at)}</b><span class="stale">${agoTxt(days(x.at))}</span></div>
+      <div class="text">確認 ${Object.keys(x.res).length} 支 · 不一樣 ${(x.diff||[]).length} · 沒點到 ${x.missed.length}</div></div></div></div>`).join('')
+      +`<button class="stkback" data-stk="logclose">回到${esc(k)}</button>`;
+    return}
+  const x=mine.find(y=>y.at===stkLog); if(!x){stkLog='list'; return renderLog(L,C)}
+  C.textContent=fullDate(x.at)+' 盤點';
+  const row=(code,a,b,note)=>`<div class="rrow"><span class="code big"${pfxBg(code)?` style="background:${pfxBg(code)};color:var(--ink)"`:''}>${esc(code)}</span><span class="rft">${a}${b?` → ${b}`:''}${note?`<small>${note}</small>`:''}</span></div>`;
+  const sd=s=>`<span class="sdot s-${s}"></span>${esc(s)}`;
+  const diff=x.diff||[], mf=new Map((x.missFix||[]).map(m=>[m.code,m]));
+  let h=`<div class="rsum"><div><b>${Object.keys(x.res).length}</b>確認</div><div class="${diff.length?'bad':''}"><b>${diff.length}</b>不一樣</div><div class="${x.missed.length?'warn':''}"><b>${x.missed.length}</b>沒點到</div></div>
+    <div class="thint">開始 ${fullDate(x.start||x.at)} ${new Date(x.start||x.at).toTimeString().slice(0,5)} · 結束 ${new Date(x.at).toTimeString().slice(0,5)}</div>`;
+  if(diff.length) h+=`<div class="mhead">狀態不一樣 <span>· ${diff.length}</span></div>`+diff.map(d=>row(d.code,sd(d.from),`<b>${sd(d.to)}</b>`,`${d.fixed?'已更正':'沒更正,維持原本'}${d.why?' · '+esc(d.why):''}`)).join('');
+  if(x.missed.length) h+=`<div class="mhead">沒點到 <span>· ${x.missed.length}</span></div>`+x.missed.map(c=>{const m=mf.get(c);
+    return row(c,m?sd(m.from):'',m?`<b>${sd(m.to)}</b>`:'',m?'已更正':'沒更正')}).join('');
+  const cnt={}; Object.values(x.res).forEach(v=>{const s=stkSt(v); cnt[s]=(cnt[s]||0)+1});
+  h+=`<div class="mhead">盤點時各狀態</div><div class="fxsum">${Object.entries(cnt).map(([s,n])=>`<span class="fxs"><span class="sdot s-${s}"></span>${s}<b>${n}</b></span>`).join('')}</div>`;
+  h+=`<button class="stkback" data-stk="logback">回到盤點紀錄</button>`;
+  L.innerHTML=h;
 }
 async function stkAction(a){
   const k=subKind();
-  if(a==='start'){stk={kind:k,at:Date.now(),done:{}}; stkView=true; await stkSave(); return render()}
+  if(a==='start'){
+    const orig={}; fixtures(all).filter(f=>f.kind===k&&f.st!=='已報廢').forEach(f=>orig[f.code]={st:f.st,why:f.why});
+    stk={kind:k,at:Date.now(),orig,done:{}}; stkView=true; await stkSave(); return render()}
   if(a==='go'){stkView=true; return render()}
-  if(a==='back'){stkView=false; return render()}
-  if(a==='end'){
-    const live=fixtures(all).filter(f=>f.kind===k&&f.st!=='已報廢');
-    const missed=live.filter(f=>!stk.done[f.code]).map(f=>f.code).sort((x,y)=>codeNum(x)-codeNum(y));
-    const r=await choose({title:'結束盤點?',msg:missed.length?`還有 <b>${missed.length}</b> 支沒點到:<br>${missed.map(esc).join('、')}<br>會記成「沒點到」,狀態不動。`:'全部都點到了。',
-      choices:[{label:'結束,存起來',value:'save'},...(missed.length?[{label:'繼續找',value:'more'}]:[]),{label:'放棄這次盤點',value:'drop',danger:true}]});
-    if(r==='save'){
-      stocks.push({at:Date.now(),start:stk.at,kind:k,res:{...stk.done},missed});
-      await Store.setMeta('stocks',stocks); stk=null; stkView=false; await stkSave();
-      Sync.metaDirty=true; await render(); toast(`盤點存好了 · 確認 ${live.length-missed.length} 支`); Sync.push()}
-    if(r==='drop'){stk=null; stkView=false; await stkSave(); render()}
-  }
+  if(a==='end'){stkRep=stkBuild(); $('list').scrollTop=0; return render()}
+  if(a==='resume'){stkRep=null; return render()}
+  if(a==='apply') return stkApply();
+  if(a==='log'){stkLog='list'; stkLogSub=sub; return render()}
+  if(a==='logclose'){stkLog=null; return render()}
+  if(a==='logback'){stkLog='list'; return render()}
+  if(a==='drop'){
+    if(await choose({title:'放棄這次盤點?',msg:'點過的會全部清掉。',choices:[{label:'放棄',value:1,danger:true}]})){
+      stk=null; stkView=false; stkRep=null; await stkSave(); render()}}
 }
 function renderFx(L,C){
   // 治工具只分站別,機台篩選在這一頁不作用(選單也藏起來)
   const fs=fixtures(all).filter(f=>matchF(f.sta,flt.sta)&&f.kind===subKind()).sort(byCode);
-  if(stkView&&stk&&stk.kind===subKind()) return renderStk(L,C,fs);
+  if(stkLog&&stkLogSub!==sub) stkLog=null;   // 換到別的分頁,盤點紀錄就收起來
+  if(stkLog) return renderLog(L,C);
+  if(stkView&&stk&&stk.kind===subKind()) return stkRep?renderRep(L,C):renderStk(L,C,fs);
   const live=fs.filter(f=>f.st!=='已報廢'), need=live.filter(f=>FX_BAD.includes(f.st)).length;
   C.textContent=`共 ${live.length} 支`+(need?` · 待處理 ${need}`:'');
   if(!fs.length){
@@ -2168,6 +2264,7 @@ async function recClick(e){
   if(z&&z.dataset.k){await tileOp(z); return true}
   const sk=e.target.closest('[data-stk]'); if(sk){stkAction(sk.dataset.stk); return true}
   const sc=e.target.closest('[data-stkc]'); if(sc){stkTap(sc.dataset.stkc); return true}
+  const sl=e.target.closest('[data-stklog]'); if(sl){stkLog=+sl.dataset.stklog; render(); return true}
   if(e.target.closest('[data-addtop]')){addTop(); return true}
   if(e.target.closest('[data-opts]')){openOpts(); return true}
   if(e.target.closest('[data-addmajor]')){addMajorAsk(); return true}
@@ -2545,7 +2642,7 @@ async function ingest(data){
   // 盤點紀錄也只補不蓋:同一種類、同一個時間點的就是同一次
   if(data&&Array.isArray(data.stocks)){let add=false;
     for(const x of data.stocks) if(x&&x.kind&&x.at&&x.res&&!stocks.some(y=>y.kind===x.kind&&y.at===x.at)){
-      stocks.push({at:x.at,start:x.start||x.at,kind:x.kind,res:x.res,missed:Array.isArray(x.missed)?x.missed:[]}); add=true}
+      stocks.push({...x,start:x.start||x.at,missed:Array.isArray(x.missed)?x.missed:[]}); add=true}
     if(add) await Store.setMeta('stocks',stocks)}
   await Cats.reconcile(await Store.all()); await Opts.reconcile(await Store.all());
   return add?`匯入 ${add} 筆${skip?`,${skip} 筆已存在`:''}`:'沒有新資料要匯入';
@@ -2681,8 +2778,16 @@ async function buildSheets(){
       const cur=new Map(fs.filter(f=>f.kind===k).map(f=>[f.code,f]));
       sheets.push({name:`${k}盤點`,cols:[{h:'編號',w:9},...ss.map(x=>{const d=new Date(x.at);return{h:`${d.getFullYear()}/${d.getMonth()+1}/${d.getDate()} 盤點`,w:13}}),{h:'目前狀態',w:10},{h:'目前說明',w:30}],
         rows:codes.map(c=>{const f=cur.get(c);
-          return [{v:c,s:'b'},...ss.map(x=>x.res[c]?{v:x.res[c],s:FXS[x.res[c]]||''}:x.missed.includes(c)?{v:'沒點到',s:'mute'}:''),
+          return [{v:c,s:'b'},...ss.map(x=>x.res[c]?{v:stkSt(x.res[c]),s:FXS[stkSt(x.res[c])]||''}:x.missed.includes(c)?{v:'沒點到',s:'mute'}:''),
             f?{v:f.st,s:FXS[f.st]||''}:'',f?{v:f.why,s:'w'}:'']})});
+      // 每次盤點的報告:不一樣的、沒點到的,有沒有更正
+      const rep=[];
+      for(const x of [...ss].reverse()){
+        for(const d of x.diff||[]) rep.push([{v:x.at,date:true},{v:d.code,s:'b'},'不一樣',{v:d.from,s:FXS[d.from]||''},{v:d.to,s:FXS[d.to]||''},{v:d.fixed?'已更正':'維持原本',s:d.fixed?'ok':'mute'},{v:d.why||'',s:'w'}]);
+        const mf=new Map((x.missFix||[]).map(m=>[m.code,m]));
+        for(const c of x.missed){const m=mf.get(c); rep.push([{v:x.at,date:true},{v:c,s:'b'},'沒點到',m?{v:m.from,s:FXS[m.from]||''}:'',m?{v:m.to,s:FXS[m.to]||''}:'',{v:m?'已更正':'沒更正',s:m?'ok':'mute'},''])}
+      }
+      if(rep.length) sheets.push({name:`${k}盤點報告`,cols:[{h:'盤點日',w:12},{h:'編號',w:9},{h:'類型',w:8},{h:'原本',w:10},{h:'盤點看到/改成',w:13},{h:'處理',w:10},{h:'說明',w:30}],rows:rep});
     }
   }
   // ---- 各紀錄類別 ----
@@ -2978,7 +3083,8 @@ $('olist').onclick=async e=>{
       L.push(()=>go(()=>{sub=''; pmMajor=null}));
     }
     if(fam==='紀錄'&&tileEdit) L.push(()=>{tileEdit=false; render()});
-    if(fam==='紀錄'&&stkView&&stk) L.push(()=>{stkView=false; render()});   // 返回 = 先離開盤點,進度留著
+    if(fam==='紀錄'&&stkView&&stk) L.push(()=>{stkView=false; stkRep=null; render()});   // 返回 = 先離開盤點,進度留著
+    if(fam==='紀錄'&&stkLog) L.push(()=>{stkLog=stkLog==='list'?null:'list'; render()});
     for(const v of veils) if(v.classList.contains('on'))
       L.push(()=>{const b=$(CANCEL[v.id]); if(b) b.click(); else v.classList.remove('on')});
     return L;
