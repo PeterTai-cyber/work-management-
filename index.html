@@ -2245,8 +2245,11 @@ function dToday(M){
     if(T.tasks==null) h+='<div class="dnote">Google Tasks 還沒接:把 Tasks.gs 裝進 Apps Script 就會出現。</div>';
     else{
       const td=T.tasks.filter(x=>x.status!=='已完成'), dn=T.tasks.filter(x=>x.status==='已完成');
-      h+=td.map(x=>{const over=x.due&&x.due<T.today;
-        return `<div class="dev"><span class="dt${over?' red':''}">${x.due?(over?'逾期':x.due===T.today?'今天':'明天'):''}</span>□ ${esc(x.title)}${x.list?`<small> · ${esc(x.list)}</small>`:''}</div>`}).join('');
+      // 清單名不寫:使用者只有一個清單,每列重複一次是零資訊
+      const lists=new Set(T.tasks.map(x=>x.list));
+      h+=td.map(x=>{const over=x.due&&x.due<T.today, od=over?Math.round((new Date(T.today)-new Date(x.due))/864e5):0;
+        return `<div class="dev"><span class="dt${over?' red':''}">${x.due?(over?`逾期 ${od} 天`:x.due===T.today?'今天':'明天'):''}</span>□ ${esc(x.title)}${lists.size>1&&x.list?`<small> · ${esc(x.list)}</small>`:''}</div>`}).join('');
+      if(T.tasksOld) h+=`<div class="dnote">另外還有 ${T.tasksOld} 筆超過一週沒打勾的舊 Tasks,這裡不列。</div>`;
       if(dn.length) h+=`<div class="dnote">今天在 Google Tasks 完成 ${dn.length} 件</div>`;
       if(!td.length&&!dn.length) h+='<div class="dnote">Google Tasks 今明兩天沒有到期的。</div>';
     }

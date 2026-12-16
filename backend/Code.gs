@@ -117,10 +117,15 @@ function todayInfo() {
       const v = ws.getRange(1, 1, ws.getLastRow(), 9).getDisplayValues();
       const h = v[0], col = n => h.indexOf(n);
       const L = col('清單'), T = col('任務'), S = col('狀態'), D = col('到期日'), C = col('完成時間');
-      r.tasks = v.slice(1).filter(x => x[T] && (
-          (x[S] === '未完成' && x[D] && x[D] <= tomorrowStr) ||
-          (x[S] === '已完成' && String(x[C]).slice(0, 10) === todayStr)))
+      // 使用者的 Tasks 裡有上千筆從 2023 年就沒打勾的,全列出來控制台就廢了。
+      // 只列一週內逾期到明天到期的(新的在上),更早的只給一個數字
+      const weekAgo = Utilities.formatDate(new Date(t0.getTime() - 7 * 864e5 + 12 * 36e5), tz, 'yyyy-MM-dd');
+      const rows = v.slice(1).filter(x => x[T]);
+      const open = rows.filter(x => x[S] === '未完成' && x[D] && x[D] <= tomorrowStr);
+      r.tasks = open.filter(x => x[D] >= weekAgo).sort((a, b) => a[D] < b[D] ? 1 : a[D] > b[D] ? -1 : 0)
+        .concat(rows.filter(x => x[S] === '已完成' && String(x[C]).slice(0, 10) === todayStr))
         .slice(0, 40).map(x => ({ list: x[L], title: x[T], status: x[S], due: x[D] }));
+      r.tasksOld = open.filter(x => x[D] < weekAgo).length;
     }
   } catch (err) { r.errs.push('Google Tasks:' + (err && err.message || err)); }
   return r;
