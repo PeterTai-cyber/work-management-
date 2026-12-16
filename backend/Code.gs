@@ -50,6 +50,7 @@ function doPost(e) {
     try {
       const n = upsertRaw(body.items || []);
       if (Array.isArray(body.sheets)) writeSheets(body.sheets);
+      if (body.dash) saveDash(body.dash);   // 手機算好的控制台,電腦上看的就是這一份
       return done({ ok: true, rows: n });
     } finally { lock.releaseLock(); }
   } catch (err) {
@@ -58,18 +59,73 @@ function doPost(e) {
 }
 /* 瀏覽器直接打開網址 → 回一行 JSON,確認後端在線上。
    手機帶 ?nonce=…&cb=… 來問「剛剛那次收到了沒」→ 用 JSONP 回(script 標籤不受 CORS 限制)。
-   這裡不回任何資料內容,只有那次同步的結果,所以不用密碼。 */
+   nonce 那條不回任何資料內容,只有那次同步的結果,所以不用密碼。
+   控制台(op=today / op=dash)會回行事曆和工作資料,一定要密碼。 */
 function doGet(e) {
   const p = (e && e.parameter) || {};
-  const res = { ok: true, hello: '工作管理助手後端在線上', v: 2 };
+  const res = { ok: true, hello: '工作管理助手後端在線上', v: 3 };
   if (p.nonce) {
     const last = JSON.parse(PropertiesService.getScriptProperties().getProperty('LAST') || 'null');
     res.last = last && last.nonce === p.nonce ? last : null;
+  }
+  if (p.op === 'today' || p.op === 'dash') {
+    if (PASSWORD === '請改成你自己的密碼' || p.pw !== PASSWORD) { res.ok = false; res.error = '密碼不對'; }
+    else {
+      try { if (p.op === 'dash') res.dash = readDash(); } catch (err) { res.dashErr = String(err && err.message || err); }
+      res.today = todayInfo();
+    }
   }
   if (p.cb && /^[A-Za-z_$][\w$]{0,60}$/.test(p.cb))
     return ContentService.createTextOutput(p.cb + '(' + JSON.stringify(res) + ');').setMimeType(ContentService.MimeType.JAVASCRIPT);
   return out(res);
 }
+/* ===== 控制台 =====
+   手機每次同步時把算好的控制台一起送上來,存在隱藏的「_控制台」表(一格放不下就切成好幾格)。
+   電腦上沒有手機的資料,打開控制台時就來拿這一份 */
+const DASH = '_控制台';
+function saveDash(d) {
+  const ss = SpreadsheetApp.getActive();
+  let ws = ss.getSheetByName(DASH);
+  if (!ws) { ws = ss.insertSheet(DASH); ws.hideSheet(); }
+  const s = JSON.stringify(d), parts = [];
+  for (let i = 0; i < s.length; i += 40000) parts.push([s.slice(i, i + 40000)]);
+  ws.clear();
+  ws.getRange(1, 1, parts.length, 1).setNumberFormat('@').setValues(parts);
+}
+function readDash() {
+  const ws = SpreadsheetApp.getActive().getSheetByName(DASH);
+  if (!ws || ws.getLastRow() < 1) return null;
+  return JSON.parse(ws.getRange(1, 1, ws.getLastRow(), 1).getValues().map(r => r[0]).join(''));
+}
+/* 今明兩天的行事曆,加上 Google Tasks 裡今明到期、已逾期、今天完成的(Tasks.gs 抄進來的那張表)。
+   哪一部分壞了就只少那一部分,不要整個控制台開不起來。
+   第一次部署這一版時 Google 會多問一次「存取日曆」的授權,那是給這裡用的 */
+function todayInfo() {
+  const ss = SpreadsheetApp.getActive(), tz = ss.getSpreadsheetTimeZone();
+  const todayStr = Utilities.formatDate(new Date(), tz, 'yyyy-MM-dd');
+  const t0 = Utilities.parseDate(todayStr + ' 00:00', tz, 'yyyy-MM-dd HH:mm');
+  const t2 = new Date(t0.getTime() + 2 * 864e5);
+  const tomorrowStr = Utilities.formatDate(new Date(t0.getTime() + 36 * 36e5), tz, 'yyyy-MM-dd');
+  const r = { today: todayStr, tomorrow: tomorrowStr, events: [], tasks: null, errs: [] };
+  try {
+    r.events = CalendarApp.getDefaultCalendar().getEvents(t0, t2).slice(0, 30).map(ev => ({
+      title: ev.getTitle(), start: ev.getStartTime().getTime(), end: ev.getEndTime().getTime(), allDay: ev.isAllDayEvent() }));
+  } catch (err) { r.errs.push('行事曆:' + (err && err.message || err)); }
+  try {
+    const ws = ss.getSheetByName('Google Tasks');
+    if (ws && ws.getLastRow() > 1) {
+      const v = ws.getRange(1, 1, ws.getLastRow(), 9).getDisplayValues();
+      const h = v[0], col = n => h.indexOf(n);
+      const L = col('清單'), T = col('任務'), S = col('狀態'), D = col('到期日'), C = col('完成時間');
+      r.tasks = v.slice(1).filter(x => x[T] && (
+          (x[S] === '未完成' && x[D] && x[D] <= tomorrowStr) ||
+          (x[S] === '已完成' && String(x[C]).slice(0, 10) === todayStr)))
+        .slice(0, 40).map(x => ({ list: x[L], title: x[T], status: x[S], due: x[D] }));
+    }
+  } catch (err) { r.errs.push('Google Tasks:' + (err && err.message || err)); }
+  return r;
+}
+
 function out(o) { return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON); }
 
 function rawSheet() {

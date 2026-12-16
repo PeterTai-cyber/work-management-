@@ -461,6 +461,77 @@ nav div b{display:block;font-size:11px;font-weight:600;opacity:.6;font-variant-n
 .toast.on{opacity:1;pointer-events:auto}
 .toast button{background:none;border:0;padding:0;font-family:inherit;font-size:14px;
   font-weight:700;color:#F0C46A;cursor:pointer}
+
+/* ===== 分類(一到四類) =====
+   實心 = 你設定過的;空心 = 自動猜的。一類紅、二類橘,三、四類退成灰——
+   顏色只留給真的要先看的兩類 */
+.pri{display:inline-flex;align-items:center;justify-content:center;min-width:20px;height:20px;
+  padding:0 4px;border-radius:5px;font-size:12px;font-weight:800;border:1.5px solid transparent}
+.pri.p1{background:var(--rust);color:#fff}.pri.p2{background:#C2560F;color:#fff}
+.pri.p3{background:#E4EBE8;color:#41504C}.pri.p4{background:#F1F3F1;color:#8A9692}
+.pri.g{background:#fff}
+.pri.g.p1{color:var(--rust);border-color:var(--rust)}.pri.g.p2{color:#C2560F;border-color:#C2560F}
+.pri.g.p3{color:#41504C;border-color:#C9D1CD}.pri.g.p4{color:#8A9692;border-color:#DCE2DE}
+.matok{font-size:11px;font-weight:700;color:#fff;background:var(--teal);padding:1px 6px;border-radius:4px}
+.trow{display:flex;gap:6px;align-items:center;padding:0 11px 8px}
+.trow .tl{flex:0 0 34px;font-size:12px;font-weight:700;color:var(--mute)}
+.tb{flex:1;padding:10px 2px;border:1px solid var(--line);background:var(--shell);border-radius:8px;
+  font-size:14px;font-weight:700;text-align:center;cursor:pointer;color:var(--ink)}
+.tb.on{background:var(--ink);border-color:var(--ink);color:#fff}
+.tb.on.p1{background:var(--rust);border-color:var(--rust)}.tb.on.p2{background:#C2560F;border-color:#C2560F}
+.twhy{font-size:12px;color:var(--mute);padding:0 11px 10px 51px;margin-top:-3px}
+nav div.red b{color:var(--rust);opacity:1;font-weight:800}
+
+/* ===== 控制台 ===== */
+.dgrid{padding-top:10px}
+.dsec{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 12px 6px;margin-bottom:12px}
+.dsec.hot{border-color:#E3C2B3;background:#FDF6F3}
+.dsec.mute{background:#F6F7F5}
+.dsec h3{display:flex;align-items:center;gap:8px;font-size:15px;margin:0 0 10px;font-weight:800}
+.dsec h3 b{margin-left:auto;font-size:13px;color:var(--mute);font-variant-numeric:tabular-nums}
+.dsec.hot h3 b{color:var(--rust);font-size:18px}
+.dred{display:inline-block;width:11px;height:11px;border-radius:50%;background:var(--rust);
+  box-shadow:0 0 0 3px #F4D9CE}
+.dred.off{background:#9DB8AE;box-shadow:0 0 0 3px #E1ECE7}
+.drow{display:flex;border:1px solid var(--line);border-radius:9px;overflow:hidden;margin-bottom:7px;
+  background:var(--card);cursor:pointer}
+.dmain{padding:8px 10px;min-width:0;flex:1}
+.dtxt{font-size:15px;line-height:1.4;font-weight:600;word-break:break-word}
+.dsub{font-size:12px;color:var(--mute);margin-top:2px;line-height:1.45;word-break:break-word;
+  overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.dchips{display:flex;gap:5px;flex-wrap:wrap;margin-top:5px}
+.dchip{font-size:11px;font-weight:700;padding:1px 6px;border-radius:4px;background:#EEF1EF;color:#41504C}
+.dchip.ok{background:var(--teal);color:#fff}.dchip.warn{background:#FBF4E6;color:#6E5410;border:1px solid #E4D3AE}
+.dnote{font-size:13px;color:var(--mute);line-height:1.55;margin:4px 0 8px}
+.dok{font-size:14px;color:var(--teal);font-weight:600;margin:2px 0 10px}
+.dsep{font-size:12px;font-weight:700;color:var(--mute);margin:12px 0 6px;letter-spacing:.04em}
+.dev{display:flex;gap:8px;align-items:baseline;font-size:14px;padding:5px 0;border-bottom:1px dashed var(--line)}
+.dev small{color:var(--mute)}
+.dt{flex:0 0 74px;font-size:12px;font-weight:700;color:var(--mute);font-variant-numeric:tabular-nums}
+.dt.red{color:var(--rust)}
+.dmore{text-align:center;font-size:13px;font-weight:700;color:var(--teal);padding:8px 0 10px;cursor:pointer}
+.dstat2{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:9px}
+.dstat2 span{flex:1;min-width:84px;background:#F3F5F3;border-radius:8px;padding:6px 8px;font-size:12px;color:var(--mute)}
+.dstat2 b{display:block;font-size:19px;color:var(--ink);font-variant-numeric:tabular-nums}
+.dline{display:flex;justify-content:space-between;gap:10px;font-size:13px;padding:6px 0;border-bottom:1px dashed var(--line)}
+.dline span:last-child{white-space:nowrap;color:var(--mute);font-variant-numeric:tabular-nums}
+.dline.red span:last-child{color:var(--rust);font-weight:700}
+.dbars{display:flex;align-items:flex-end;gap:8px;height:84px;margin:4px 0 6px}
+.dbars div{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;font-size:11px;color:var(--mute)}
+.dbars i{display:block;width:70%;background:#C2560F;border-radius:3px 3px 0 0}
+.dbars b{font-size:12px;color:var(--ink);margin-top:2px}
+.dsetup{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px;margin-top:14px}
+.dsetup h3{margin:0 0 8px}.dsetup p{font-size:14px;line-height:1.6;color:#3B4A46}
+.dsetup input{width:100%;box-sizing:border-box;margin:6px 0;padding:11px;border:1px solid var(--line);border-radius:8px;
+  font-family:inherit;font-size:15px;user-select:text;-webkit-user-select:text}
+.dsetup button{width:100%;margin-top:6px;padding:12px;border:0;border-radius:8px;background:var(--teal);color:#fff;
+  font-family:inherit;font-size:15px;font-weight:700;cursor:pointer}
+/* 電腦:控制台攤成三欄。左邊要注意的,中間今天要做的,右邊各區 */
+@media (min-width:900px){
+  #wrap.wide{max-width:1320px}
+  #wrap.wide main{padding:0 18px 30px}
+  #wrap.wide .dgrid{display:grid;grid-template-columns:1fr 1.15fr 1fr;gap:16px;align-items:start}
+}
 </style>
 </head>
 <body>
@@ -744,6 +815,11 @@ const Store=(()=>{
       text:typeof o.text==='string'?o.text:'',
       detail,rows:parsed.rows,notes:parsed.notes,
       ecd:(family==='待辦'&&typeof o.ecd==='number')?o.ecd:null,
+      /* 分類(一到四類)只存使用者手動設的;沒設的是 null,每次讀取時由 Tri.guess() 重算,
+         猜的結果不存——規則改了,沒手動設過的會跟著新規則走 */
+      pri:family==='待辦'&&[1,2,3,4].includes(o.pri)?o.pri:null,
+      mat:family==='待辦'&&MAT.includes(o.mat)?o.mat:'',
+      down:family==='待辦'&&typeof o.down==='boolean'?o.down:null,
       /* 手動排序用。沒排過的就用建立時間換算:越新的值越小、排越前面,
          剛好等於原本「新的在最上面」的順序,所以舊資料不會突然重排。 */
       order:typeof o.order==='number'?o.order:-(o.created||Date.now()),
@@ -1051,7 +1127,54 @@ const Data={
       if(!test(it)) continue;
       await Store.put({...it,...patch(it),edited:t,dirty:true}); n++}
     return n},
+  /* 分類、備料、需停機。算內容變更:動 edited 不動 updated——
+     把一筆改成第一類,不代表它今天有進展,停滯天數不該歸零 */
+  async triage(id,patch){const it=await byId(id); if(!it) return;
+    return Store.put({...it,...patch,edited:Date.now(),dirty:true})},
   async pending(){return (await Store.all()).filter(i=>i.dirty)}
+};
+
+/* ===== 2b. 分類:一到四類 =====
+   使用者定的(2026/12):
+     一 必須:不修會停機的重大異常;有期限一定要完成的(工安、各種稽核)
+     二 待修:暫時能撐但會惡化,常常要先備料(漏液、磨耗、天車快壞)
+     三 一般:其他工作。等料中的請購、會卡機但還能跑的、主管交辦的改善都在這
+     四 有空:不重要也不急(自己想的改善、整理、自己買的)
+   筆記類別和「固定 每月…」這種週期提醒不分類(0),控制台不算它們。
+   規則只用來「猜」,使用者在卡片上改過的(pri)永遠優先。猜錯的就改,改多了再回頭調規則。 */
+const MAT=['不用料','已請料','料到了'];
+const PRI_TXT=['不分類','一','二','三','四'];
+const PRI_NAME=['不分類','必須','待修','一般','有空'];
+const OLD_DAYS=90;   // 超過這麼久沒動的,控制台收成一行(第一類除外),不然 9 月匯進來的那批會淹掉真正在進行的事
+const Tri={
+  skip:i=>i.cat==='筆記'||/^\s*固定/.test(i.text||''),
+  guess(i){
+    const t=i.text||'';
+    // 「待停機排液」是要等停機才能修,不是機台停了——不能當成停機異常
+    const down=/待停機|停機排液|停機時|停機才|要停機/.test(t)||null, t2=t.replace(/待停機|停機排液|停機時|停機才|要停機/g,'');
+    if(this.skip(i)) return {p:0,why:i.cat==='筆記'?'筆記':'固定週期的提醒',down};
+    if(/工安|稽核|職安|勞安|緊急|!!|！！/.test(t)||/停機|當機|停線/.test(t2)) return {p:1,why:'工安、稽核或停機',down};
+    if(/已列\s*\d|被擋/.test(t)) return {p:3,why:'等料中的請購',down};
+    if(/漏|滲/.test(t)) return {p:2,why:'漏液',down};
+    if(/天車|搬送/.test(t)&&/預警|快壞|異音|磨/.test(t)) return {p:2,why:'天車、搬送快壞了',down};
+    if(i.cat==='待維修') return {p:2,why:'待維修',down};
+    if(down) return {p:2,why:'要等停機才能修',down};
+    if(/改善/.test(t)) return /廠長|主管|經理|課長|交辦/.test(t)?{p:3,why:'交辦的改善',down}:{p:4,why:'自己想的改善',down};
+    if(/待有空|有空|研究看看|自己買|整理/.test(t)) return {p:4,why:'有空再做',down};
+    return {p:3,why:'一般工作',down};
+  },
+  of(i){const g=this.guess(i), down=i.down??g.down;
+    return i.pri?{p:i.pri,why:'你設定的',down,man:true}:{...g,down,man:false}},
+  /* 內文裡手寫的日期(「12/30 工安…」「12/31工安稽核…」)當成建議的 ECD。
+     只是建議,不自動寫進去:「10/31 稽核」可能是稽核那天,不一定是期限 */
+  hint(i){
+    if(i.ecd!=null) return null;
+    const m=String(i.text||'').match(/(?:^|[^\d/])(\d{1,2})\/(\d{1,2})(?![\d/])/);
+    if(!m) return null;
+    const mo=+m[1], d=+m[2]; if(mo<1||mo>12||d<1||d>31) return null;
+    let t=new Date(today.getFullYear(),mo-1,d).getTime();
+    if(t<today-120*DAY) t=new Date(today.getFullYear()+1,mo-1,d).getTime();   // 12 月看到「1/7」是明年
+    return t}
 };
 
 /* ===== 3. 同步:推到使用者自己的 Google 試算表(backend/Code.gs) =====
@@ -1152,9 +1275,11 @@ const Sync={online:true,busy:false,cfg:null,last:null,err:'',fails:0,retryAt:0,m
     try{
       const items=(await Store.all()).map(({rows,notes,...x})=>x);   // rows/notes 是讀取時算的,不用送
       const sheets=await buildSheets();   // 人看的表跟匯出 Excel 是同一份,只寫一次
-      await this.post({items,sheets});
+      // 控制台也在這裡算好一起送:電腦上沒有本機資料,看的就是這一份。邏輯只有一份,兩邊才會長一樣
+      const dash=Dash.build(await Data.list());
+      await this.post({items,sheets,dash});
       ok=true; this.err=''; this.fails=0; this.retryAt=0;
-      this.last=Date.now(); await Store.setMeta('syncLast',this.last);
+      this.last=Date.now(); await Store.setMeta('syncLast',this.last); await Store.setMeta('dashAt',this.last);
     }catch(e){
       // 失敗就保留 dirty,等一下再試;越失敗等越久,最多五分鐘
       this.err=e&&e.message||'連不上'; this.fails++; this.metaDirty=this.metaDirty||!q.length;
@@ -1239,13 +1364,26 @@ function whenBadge(i){
   const d=days(i.updated);
   return `<span class="stale ${d>=7?'hot':''}">${d===0?'今天':`停滯 ${d} 天`}</span>`;
 }
+/* 分類標籤。猜的是空心、你設定過的是實心——一眼分得出哪些是你確認過的 */
+const priTag=r=>r.p?`<span class="pri p${r.p}${r.man?'':' g'}" title="${PRI_NAME[r.p]}">${PRI_TXT[r.p]}</span>`:'';
+/* 展開後的分類列:一到四類四顆大按鈕(戴手套按得準),二類多「備料」「停機」兩排。
+   跟狀態那排分開:分類是「這件事有多急」,不是「做到哪了」 */
+function triRows(i,r){
+  const b=(k,v,label,on,cls='')=>`<div class="tb${on?' on'+cls:''}" data-tri="${k}" data-v="${v}" data-i="${i.id}">${label}</div>`;
+  let h=`<div class="trow"><span class="tl">分類</span>${[1,2,3,4].map(p=>b('pri',p,PRI_TXT[p],r.p===p,' p'+p)).join('')}${
+    i.pri?b('pri',0,'自動',false):''}</div>
+    <div class="twhy">${r.man?`你設定的:${PRI_NAME[r.p]}`:`自動判斷:${r.p?PRI_NAME[r.p]+' · ':''}${r.why}`}</div>`;
+  if(r.p===2||i.cat==='待維修')
+    h+=`<div class="trow"><span class="tl">備料</span>${MAT.map(m=>b('mat',m,m,i.mat===m)).join('')}</div>
+      <div class="trow"><span class="tl">停機</span>${b('down',1,'要停機才能修',r.down===true)}${b('down',0,'不用停機',r.down===false)}</div>`;
+  return h}
 function cardTodo(i,ex){
-  const done=i.status==='已完成', d=days(i.updated), k=kOf(i);
+  const done=i.status==='已完成', d=days(i.updated), k=kOf(i), r=done?{p:0}:Tri.of(i);
   const span=done?Math.max(0,Math.round((d0(i.doneAt)-d0(i.created))/DAY)):0;
   const acts=ex?`<div class="acts">${done
     ?`<div class="act" data-a="未處理" data-i="${i.id}">重新開啟</div>`
     :`<div class="act go" data-a="已完成" data-i="${i.id}">完成</div>`
-  }</div>`+editRow(i):'';
+  }</div>`+editRow(i)+(done?'':triRows(i,r)):'';
   const hist=ex?`<div class="hist">${i.events.map(e=>`<div class="ev"><b>${e.to}</b><span>${md(e.at)}</span></div>`).join('')}</div>`:'';
   /* 色條給機台,不給類別。
      類別各自一頁之後,同一頁裡每張卡的類別都一樣,色條等於沒帶資訊;
@@ -1259,8 +1397,9 @@ function cardTodo(i,ex){
       i.edited?` · 編輯 ${md(i.edited)}`:''}</div>`:'';
   return `<div class="item${isOver(i)?' over':''}" data-did="${i.id}"><div class="bar ${macColor(i.mac)}"></div><div style="flex:1;min-width:0">
     <div class="body" data-tap="${i.id}"><div class="meta">
-      <span class="tag ${k}">${esc(i.cat)}</span>${loc(i)}
+      <span class="tag ${k}">${esc(i.cat)}</span>${priTag(r)}${loc(i)}
       ${i.dirty?'<span class="pin">待上傳</span>':''}
+      ${!done&&i.mat==='料到了'?'<span class="matok">料到了</span>':''}
       ${done?'':whenBadge(i)}
     </div><div class="text">${esc(i.text)}</div>${dates}
     </div>${hist}${acts}</div></div>`;
@@ -1961,7 +2100,7 @@ async function deleteKindFlow(k){
    比自己刻一排 chip 更適合戴手套的場合,而且只吃一列高度。 */
 function renderFbar(){
   const F=$('fbar');
-  if(fam==='專案'){F.style.display='none'; F.innerHTML=''; return}   // 專案沒有機台
+  if(fam==='專案'||fam==='控制台'){F.style.display='none'; F.innerHTML=''; return}   // 專案沒有機台;控制台看的是全部
   F.style.display='flex';
   // 沒選站別時,機台列出兩站的聯集(主線之類兩邊都有的只出現一次)
   const macs=(flt.sta&&flt.sta!==NONE)?STATIONS[flt.sta]:ALL_MACS;
@@ -1989,6 +2128,187 @@ function renderFbar(){
   const fmc=$('fMac'); if(fmc) fmc.onchange=e=>{flt.mac=e.target.value; open=null; render()};
   const fc=$('fCat'); if(fc) fc.onchange=e=>{flt.cat=e.target.value; open=null; render()};
   const cl=$('fClr'); if(cl) cl.onclick=()=>{flt.sta=flt.mac=flt.cat=flt.major=''; pmMajor=null; open=null; render()};
+}
+
+/* ===== 控制台 =====
+   使用者要的是「打開就知道該先做什麼」。由上到下照急的程度:
+     第一類紅燈 → 今天的行程和到期 → 第二類待修 → 第三類推薦 → 保養、治工具、專案、異常 → 舊待辦(收起來)
+   電腦版是同一份東西排成三欄。
+
+   資料只有一份邏輯:手機用本機資料算(Dash.build),同步時把算好的結果一起送到試算表;
+   電腦上沒有本機資料,就跟後端拿手機最後一次送上去的那份來畫。兩邊永遠長一樣。
+   控制台不是開啟畫面——打開 app 仍然是待辦清單(全覽優先),控制台是另一個分頁。 */
+const dashMore=new Set();   // 哪幾段展開了「還有 N 筆」
+const Dash={
+  item(i){const r=Tri.of(i);
+    return {id:i.id,text:String(i.text||'').slice(0,160),cat:i.cat,sta:i.sta,mac:i.mac,ecd:i.ecd,
+      updated:i.updated,created:i.created,p:r.p,why:r.why,man:r.man,mat:i.mat,down:r.down,hint:Tri.hint(i)}},
+  build(items){
+    const now=Date.now();
+    const todos=items.filter(i=>i.family==='待辦');
+    const open=todos.filter(i=>OPEN.includes(i.status)).map(x=>this.item(x));
+    // 第一類永遠不收;有以後的 ECD 的也不算舊
+    const isOld=x=>x.p!==1&&days(x.updated)>OLD_DAYS&&!(x.ecd!=null&&x.ecd>=today.getTime());
+    const live=open.filter(x=>x.p&&!isOld(x)), olds=open.filter(x=>x.p&&isOld(x));
+    const ecdKey=x=>x.ecd==null?Infinity:x.ecd;
+    const p1=live.filter(x=>x.p===1).sort((a,b)=>ecdKey(a)-ecdKey(b)||a.updated-b.updated);
+    // 二類:料到了的先(可以修了),再來是不用停機的,要停機的、還在等料的排後面
+    const mk=x=>x.mat==='料到了'?0:x.mat==='已請料'?3:x.down?2:1;
+    const p2=live.filter(x=>x.p===2).sort((a,b)=>mk(a)-mk(b)||ecdKey(a)-ecdKey(b)||a.updated-b.updated);
+    // 三類推薦:有 ECD 的照到期,其他新的在前(最近記的通常才是在進行的)
+    const p3=live.filter(x=>x.p===3).sort((a,b)=>ecdKey(a)-ecdKey(b)||b.created-a.created);
+    const p4=live.filter(x=>x.p===4).sort((a,b)=>b.created-a.created);
+    const due=open.filter(x=>x.p!==1&&x.ecd!=null&&Math.round((d0(x.ecd)-today)/DAY)<=1).sort((a,b)=>a.ecd-b.ecd);
+    const doneToday=todos.filter(i=>i.status==='已完成'&&i.doneAt&&days(i.doneAt)===0).length;
+    // 保養:超過週期、7 天內到期的(每個大項 × 機台)
+    const pm=[];
+    for(const r of Opts.recs.filter(r=>r.type==='pm')){
+      const recs=items.filter(i=>i.family==='紀錄'&&i.cat===r.name);
+      for(const m of majorStats(r.name,recs)){
+        if(!m.cycle) continue;
+        for(const x of m.over) pm.push({cat:r.label||r.name,major:shortM(m.name),sta:x.sta,mac:x.mac,last:x.at,cycle:m.cycle,over:true});
+        for(const x of m.near) pm.push({cat:r.label||r.name,major:shortM(m.name),sta:x.sta,mac:x.mac,last:x.at,cycle:m.cycle,over:false});
+      }}
+    pm.sort((a,b)=>b.over-a.over||a.last-b.last);
+    const fx=fixtures(items).filter(f=>FX_BAD.includes(f.st)).map(f=>({kind:f.kind,code:f.code,st:f.st,why:String(f.why||'').slice(0,80),sta:f.sta,since:f.since}))
+      .sort((a,b)=>FX_BAD.indexOf(a.st)-FX_BAD.indexOf(b.st)||a.since-b.since);
+    const proj=FAM.專案.cats.map(c=>{const us=items.filter(i=>i.family==='專案'&&i.cat===c).sort((a,b)=>b.at-a.at);
+      return {name:c,last:us[0]?us[0].at:null,n:us.length}});
+    // 異常:紀錄類別名稱有「異常」的(重大異常履歷)。近 6 個月每月幾件、近半年哪台最多
+    const abnCats=Opts.recs.filter(r=>/異常/.test(r.name+(r.label||''))).map(r=>r.name);
+    const abn=items.filter(i=>i.family==='紀錄'&&abnCats.includes(i.cat)&&i.at<=now);
+    const months=[];
+    for(let k=5;k>=0;k--){const d=new Date(today.getFullYear(),today.getMonth()-k,1), e=new Date(today.getFullYear(),today.getMonth()-k+1,1);
+      months.push({m:d.getMonth()+1,n:abn.filter(i=>i.at>=d&&i.at<e).length})}
+    const byMac={};
+    for(const i of abn.filter(i=>days(i.at)<=180)){const k=(i.sta?i.sta+' ':'')+(i.mac||'未指定'); byMac[k]=(byMac[k]||0)+1}
+    return {v:1,at:now,p1,p2,p3,p4,due,olds:olds.sort((a,b)=>a.p-b.p||b.updated-a.updated),doneToday,pm,fx,proj,
+      abn:{months,byMac:Object.entries(byMac).sort((a,b)=>b[1]-a[1]).slice(0,5),total:abn.length,cats:abnCats.length},
+      skip:open.filter(x=>!x.p).length};
+  }
+};
+
+/* 今天的行程(Google 日曆)和 Google Tasks:經過使用者自己的 Apps Script 拿,前端不碰任何金鑰。
+   手機用雲端同步的設定;電腦用「從試算表讀取」的設定。十分鐘內不重拿 */
+let dashToday={at:0,data:null,err:'',busy:false}, dashRemote=null, dashSrc=null;
+const dashSrcOf=()=>Sync.cfg||dashSrc;
+function jsonpGet(url,params){
+  return new Promise(done=>{
+    const cb='__wd'+Math.random().toString(36).slice(2,10), sc=document.createElement('script');
+    let fin=false;
+    const end=v=>{if(fin) return; fin=true; delete window[cb]; sc.remove(); clearTimeout(t); done(v)};
+    window[cb]=v=>end(v); sc.onerror=()=>end(null); sc.onload=()=>setTimeout(()=>end('old'),50);
+    const t=setTimeout(()=>end(null),25000);
+    sc.src=url+(url.includes('?')?'&':'?')+new URLSearchParams({...params,cb,_:Date.now()});
+    document.head.appendChild(sc)});
+}
+async function dashFetch(force){
+  const src=dashSrcOf(), local=all.some(i=>i.family==='待辦');
+  if(!src||dashToday.busy) return;
+  if(!force&&Date.now()-dashToday.at<600e3) return;
+  if(navigator.onLine===false){dashToday.err='離線中'; return}
+  dashToday.busy=true;
+  const r=await jsonpGet(src.url,{op:local?'today':'dash',pw:src.pw});
+  dashToday.busy=false; dashToday.at=Date.now();
+  if(r===null) dashToday.err='連不到後端';
+  else if(r==='old'||(!r.today&&!r.error)) dashToday.err='後端是舊版:把最新的 Code.gs 貼進 Apps Script 並重新部署';
+  else if(!r.ok||r.error) dashToday.err=r.error||'後端回報錯誤';
+  else{dashToday.err=''; dashToday.data=r.today; if(!local) dashRemote=r.dash||{none:true}}
+  if(fam==='控制台') render();
+}
+
+const dSec=(key,title,n,body,cls='')=>`<section class="dsec ${cls}"><h3>${title}${n!=null?`<b>${n}</b>`:''}</h3>${body}</section>`;
+const dMore=(key,list,row,max)=>{
+  const allOn=dashMore.has(key), v=allOn?list:list.slice(0,max);
+  return v.map(row).join('')+(list.length>max?`<div class="dmore" data-dmore="${key}">${allOn?'收起來':`還有 ${list.length-max} 筆 ›`}</div>`:'')};
+function dRow(x){
+  const t=x.text.split('\n'), first=esc(t[0]), rest=t.length>1?`<div class="dsub">${esc(t.slice(1).join(' · '))}</div>`:'';
+  const chips=[];
+  if(x.p===2&&x.mat) chips.push(`<span class="dchip${x.mat==='料到了'?' ok':''}">${x.mat}</span>`);
+  if(x.p===2&&x.down) chips.push('<span class="dchip">要停機</span>');
+  if((x.p===1||x.p===2)&&x.ecd==null) chips.push(`<span class="dchip warn">沒填 ECD${x.hint?` · 內文寫 ${md(x.hint)}`:''}</span>`);
+  return `<div class="drow" data-go="${esc(x.id)}"><div class="bar ${macColor(x.mac)}"></div><div class="dmain">
+    <div class="meta"><span class="tag ${Cats.colorOf(x.cat)}">${esc(x.cat)}</span>${priTag(x)}${loc(x)}${whenBadge(x)}</div>
+    <div class="dtxt">${first}</div>${rest}${chips.length?`<div class="dchips">${chips.join('')}</div>`:''}</div></div>`}
+function dToday(M){
+  const src=dashSrcOf();
+  let h='';
+  const T=dashToday.data;
+  if(!src) h+='<div class="dnote">設定「⋯ → 雲端同步」之後,這裡會出現今天的行事曆和 Google Tasks。</div>';
+  else if(!T) h+=`<div class="dnote">${dashToday.err?esc(dashToday.err):'讀取行事曆…'}</div>`;
+  else{
+    const hm=t=>{const d=new Date(t);return `${d.getHours()}:${String(d.getMinutes()).padStart(2,'0')}`};
+    const ev=(T.events||[]);
+    const day=x=>days(x.start)===0?'今天':days(x.start)===-1?'明天':md(x.start);
+    h+=ev.length?ev.map(x=>`<div class="dev"><span class="dt">${day(x)} ${x.allDay?'整天':hm(x.start)}</span>${esc(x.title)}</div>`).join('')
+      :'<div class="dnote">今明兩天行事曆沒有行程。</div>';
+    if(T.tasks==null) h+='<div class="dnote">Google Tasks 還沒接:把 Tasks.gs 裝進 Apps Script 就會出現。</div>';
+    else{
+      const td=T.tasks.filter(x=>x.status!=='已完成'), dn=T.tasks.filter(x=>x.status==='已完成');
+      h+=td.map(x=>{const over=x.due&&x.due<T.today;
+        return `<div class="dev"><span class="dt${over?' red':''}">${x.due?(over?'逾期':x.due===T.today?'今天':'明天'):''}</span>□ ${esc(x.title)}${x.list?`<small> · ${esc(x.list)}</small>`:''}</div>`}).join('');
+      if(dn.length) h+=`<div class="dnote">今天在 Google Tasks 完成 ${dn.length} 件</div>`;
+      if(!td.length&&!dn.length) h+='<div class="dnote">Google Tasks 今明兩天沒有到期的。</div>';
+    }
+  }
+  if(M.due.length) h+=`<div class="dsep">今明到期、已逾期的待辦</div>`+dMore('due',M.due,dRow,6);
+  if(M.doneToday) h+=`<div class="dnote">今天在 app 完成 ${M.doneToday} 筆</div>`;
+  return h}
+function renderDash(L,C){
+  const local=all.some(i=>i.family==='待辦');
+  const M=local?Dash.build(all):dashRemote&&!dashRemote.none?dashRemote:null;
+  dashFetch();
+  if(!local&&!dashSrcOf()){
+    C.textContent='';
+    L.innerHTML=`<div class="dsetup"><h3>在這台裝置看控制台</h3>
+      <p>這台裝置上沒有資料(資料在你的手機裡)。填你手機「⋯ → 雲端同步」用的同一組網址和密碼,
+      就會從試算表讀手機最後一次同步的內容。<b>這裡只讀不寫</b>,不會動到試算表。</p>
+      <input id="dsUrl" placeholder="Apps Script 網頁應用程式網址" autocomplete="off">
+      <input id="dsPw" type="password" placeholder="密碼" autocomplete="off">
+      <button id="dsGo">連線</button><div class="dnote" id="dsErr"></div></div>`;
+    $('dsGo').onclick=async()=>{
+      const url=$('dsUrl').value.trim(), pw=$('dsPw').value;
+      if(!/^https:\/\/script\.google(usercontent)?\.com\//.test(url)) return $('dsErr').textContent='網址要是 https://script.google.com/… 開頭的那個';
+      dashSrc={url,pw}; await Store.setMeta('dashSrc',dashSrc); dashToday.at=0; dashFetch(true); render()};
+    return}
+  if(!M){
+    C.textContent='';
+    L.innerHTML=`<div class="empty">${dashToday.err?esc(dashToday.err)
+      :dashRemote&&dashRemote.none?'試算表裡還沒有控制台的資料。<br>手機更新到新版、同步一次之後就會有。'
+      :'讀取中…'}</div>`+(local?'':'<div class="dmore" id="dsOut">換一組網址 / 密碼</div>');
+    const o=$('dsOut'); if(o) o.onclick=async()=>{dashSrc=null; dashRemote=null; dashToday={at:0,data:null,err:'',busy:false}; await Store.setMeta('dashSrc',null); render()};
+    return}
+  C.textContent=local?'':`資料 ${md(M.at)} ${new Date(M.at).getHours()}:${String(new Date(M.at).getMinutes()).padStart(2,'0')}`;
+  const n1=M.p1.length;
+  const colA=dSec('p1',`<i class="dred${n1?'':' off'}"></i>第一類 · 必須`,n1,
+      n1?dMore('p1',M.p1,dRow,8)+(n1>3?'<div class="dnote">第一類超過 3 件:其中應該有幾件其實是第二類,點進去改分類。</div>':'')
+        :'<div class="dok">沒有紅燈。沒有停機異常,也沒有快到期的稽核。</div>',n1?'hot':'');
+  const colB=dSec('today','今天',null,dToday(M))
+    +dSec('p2','第二類 · 待修',M.p2.length,
+      `<div class="dstat2">${[['料到了,可以修',M.p2.filter(x=>x.mat==='料到了').length],['已請料',M.p2.filter(x=>x.mat==='已請料').length],
+        ['要停機才能修',M.p2.filter(x=>x.down).length]].map(([k,v])=>`<span><b>${v}</b>${k}</span>`).join('')}</div>`
+      +dMore('p2',M.p2,dRow,6))
+    +dSec('p3','第三類 · 一般',M.p3.length,dMore('p3',M.p3,dRow,5)
+      +`<div class="dnote">第四類(有空再做)${M.p4.length} 筆${M.skip?` · 不分類(筆記、固定提醒)${M.skip} 筆`:''}</div>`);
+  const pmRow=x=>`<div class="dline${x.over?' red':''}"><span>${loc(x)} ${esc(x.major)}</span><span>${days(x.last)} 天 / 每 ${x.cycle} 天</span></div>`;
+  const fxRow=x=>`<div class="dline${x.st==='NG'||days(x.since)>=FX_DAYS_HOT?' red':''}"><span><b>${esc(x.code)}</b> ${x.st}${x.why?` · ${esc(x.why)}`:''}</span><span>${days(x.since)} 天</span></div>`;
+  const fxCount=FX_BAD.map(s=>[s,M.fx.filter(f=>f.st===s).length]).filter(x=>x[1]);
+  const mx=Math.max(1,...M.abn.months.map(x=>x.n));
+  const colC=dSec('pm','保養',M.pm.filter(x=>x.over).length?`${M.pm.filter(x=>x.over).length} 項逾期`:null,
+      M.pm.length?dMore('pm',M.pm,pmRow,6):'<div class="dok">沒有超過週期、也沒有 7 天內到期的保養。</div>')
+    +dSec('fx','治工具',M.fx.length,
+      (fxCount.length?`<div class="dstat2">${fxCount.map(([k,v])=>`<span><b>${v}</b>${k}</span>`).join('')}</div>`:'')
+      +(M.fx.length?dMore('fx',M.fx,fxRow,6):'<div class="dok">掛籃、飛靶都正常。</div>'))
+    +dSec('proj','改善專案',null,M.proj.map(p=>`<div class="dline${p.last==null||days(p.last)>=14?' red':''}"><span>${esc(p.name)}</span><span>${
+      p.last==null?'還沒有進度':`${agoTxt(days(p.last))}更新`}</span></div>`).join(''))
+    +(M.abn.cats?dSec('abn','重大異常',null,`<div class="dbars">${M.abn.months.map(x=>`<div><i style="height:${Math.round(x.n/mx*46)+2}px"></i><b>${x.n}</b><span>${x.m}月</span></div>`).join('')}</div>`
+      +(M.abn.byMac.length?`<div class="dsep">近半年最多的機台</div>`+M.abn.byMac.map(([k,v])=>`<div class="dline"><span>${esc(k)}</span><span>${v} 件</span></div>`).join(''):'')):'')
+    +(M.olds.length?dSec('old',`超過 ${OLD_DAYS} 天沒動的待辦`,M.olds.length,
+      `<div class="dnote">${[2,3,4].map(p=>[p,M.olds.filter(x=>x.p===p).length]).filter(x=>x[1]).map(([p,n])=>`${PRI_TXT[p]}類 ${n}`).join(' · ')}。做完的在 app 裡按完成,這裡就會變少。</div>`
+      +(dashMore.has('old')?M.olds.map(dRow).join('')+'<div class="dmore" data-dmore="old">收起來</div>':'<div class="dmore" data-dmore="old">展開 ›</div>'),'mute'):'');
+  L.innerHTML=`<div class="dgrid"><div class="dcol">${colA}</div><div class="dcol">${colB}</div><div class="dcol">${colC}</div></div>`
+    +(local?'':'<div class="dmore" id="dsOut">換一組網址 / 密碼</div>');
+  const o=$('dsOut'); if(o) o.onclick=async()=>{dashSrc=null; dashRemote=null; dashToday={at:0,data:null,err:'',busy:false}; await Store.setMeta('dashSrc',null); render()};
 }
 
 async function render(){
@@ -2020,13 +2340,15 @@ async function render(){
 
   const openN=all.filter(i=>i.family==='待辦'&&OPEN.includes(i.status)).length;
   const N=$('nav');
-  N.innerHTML=['待辦','紀錄','專案','調查'].map(f=>{
+  N.innerHTML=['待辦','紀錄','專案','調查','控制台'].map(f=>{
     // 治工具一支會有好幾筆事件,算「支」不算「筆」,已報廢的不算
-    const n=f==='待辦'?openN
+    // 控制台的數字是第一類有幾件——那是唯一要你馬上看的數字
+    const n=f==='控制台'?all.filter(i=>i.family==='待辦'&&OPEN.includes(i.status)&&Tri.of(i).p===1).length
+      :f==='待辦'?openN
       :f==='紀錄'?all.filter(i=>i.family==='紀錄'&&!isFx(i.family,i.cat)).length
         +fixtures(all).filter(x=>x.st!=='已報廢').length
       :all.filter(i=>i.family===f).length;
-    return `<div class="${f===fam?'on':''}" data-n="${f}" role="button">${f}<b>${n}</b></div>`}).join('');
+    return `<div class="${f===fam?'on':''}${f==='控制台'&&n?' red':''}" data-n="${f}" role="button">${f}<b>${f==='控制台'&&!n&&!all.length?'':n}</b></div>`}).join('');
   N.onclick=e=>{const t=e.target.closest('[data-n]'); if(!t)return;
     fam=t.dataset.n;
     // 紀錄從區塊首頁開始。調查與專案不分頁
@@ -2035,7 +2357,11 @@ async function render(){
 
   if(fam==='紀錄'&&sub&&!recTabs().includes(sub)){sub=''; pmMajor=null}
   const inRec=fam==='紀錄'&&!!sub;
+  // 控制台在電腦上攤成三欄,其他頁維持手機寬度
+  $('wrap').classList.toggle('wide',fam==='控制台');
+  $('fab').style.display=fam==='控制台'?'none':'';
   $('title').textContent=fam==='待辦'?'待辦'
+    :fam==='控制台'?'控制台'
     :fam==='紀錄'?(!sub?'紀錄':catLabel(sub))
     :fam==='調查'?'調查紀錄':'改善專案';
   // 返回鍵:時間軸 → 大項區塊 → 紀錄首頁
@@ -2048,7 +2374,7 @@ async function render(){
 
   // 已完成是跨類別的一覽,那排類別在這裡沒有意義,整排收掉
   // 紀錄首頁是區塊本身,不需要上面那排;點進去之後,區塊縮成上面那排
-  const F=$('filters'), hideTabs=fam==='專案'||fam==='調查'||(fam==='待辦'&&sub==='已完成')||(fam==='紀錄'&&!sub);
+  const F=$('filters'), hideTabs=fam==='控制台'||fam==='專案'||fam==='調查'||(fam==='待辦'&&sub==='已完成')||(fam==='紀錄'&&!sub);
   if(hideTabs){F.innerHTML=''; F.style.display='none'}
   else if(fam==='紀錄'){
     F.style.display='flex';
@@ -2082,6 +2408,7 @@ async function render(){
   renderFbar();
 
   const C=$('count'), L=$('list');
+  if(fam==='控制台') return renderDash(L,C);
   if(fam==='待辦'){
     const base=applyFlt(all.filter(i=>i.family==='待辦'));
     if(sub==='已完成'){
@@ -2297,6 +2624,24 @@ $('list').onclick=async e=>{
     toast(`${f.code} → ${st}`,{label:'復原',fn:async()=>{
       await Data.remove(it.id); await render(); toast('已復原'); Sync.push()}});
     Sync.push(); return}
+  const tb=e.target.closest('[data-tri]');
+  if(tb){
+    const {i:id,tri:k,v}=tb.dataset, it=all.find(x=>x.id===id); if(!it) return;
+    const patch=k==='pri'?{pri:+v||null}
+      :k==='mat'?{mat:it.mat===v?'':v}   // 再按一次同一顆 = 取消
+      :{down:it.down===(v==='1')?null:v==='1'};
+    await Data.triage(id,patch); await render();
+    if(k==='pri') toast(+v?`改成${PRI_TXT[+v]}類(${PRI_NAME[+v]})`:'改回自動判斷');
+    Sync.push(); return}
+  const g=e.target.closest('[data-go]');
+  if(g){const it=all.find(x=>x.id===g.dataset.go); if(!it) return;
+    // 從控制台點一筆:跳到它那一類、展開它。篩選先放開,不然它可能被藏起來
+    fam='待辦'; sub=it.status==='已完成'?'已完成':it.cat; open=it.id; flt.sta=flt.mac=flt.cat=flt.major='';
+    await render();
+    const el=document.querySelector(`[data-did="${CSS.escape(it.id)}"]`); if(el) el.scrollIntoView({block:'center'});
+    return}
+  const dm=e.target.closest('[data-dmore]');
+  if(dm){const k=dm.dataset.dmore; dashMore.has(k)?dashMore.delete(k):dashMore.add(k); render(); return}
   const a=e.target.closest('[data-a]');
   if(a){
     const {i:id,a:act}=a.dataset;
@@ -2754,11 +3099,19 @@ async function buildSheets(){
   const sheets=[], sum=[];
   // ---- 待辦 ----
   const todos=items.filter(i=>i.family==='待辦').sort((a,b)=>(a.status===b.status?0:a.status==='已完成'?1:-1)||a.order-b.order);
-  sheets.push({name:'待辦',cols:[{h:'狀態',w:9},{h:'類別',w:9},{h:'站別',w:7},{h:'機台',w:13},{h:'內容',w:46},{h:'建立',w:12},{h:'ECD',w:12},{h:'停滯天數',w:9},{h:'完成',w:12}],
-    rows:todos.map(i=>{const done=i.status==='已完成', over=isOver(i);
-      return [{v:i.status,s:done?'mute':'warn'},i.cat,...where(i),{v:i.text,s:'w'},D(i.created),
-        i.ecd!=null?{v:i.ecd,date:true,s:over?'dbad':''}:'',done?'':{v:days(i.updated),s:days(i.updated)>=7?'bad':''},D(i.doneAt)]})});
+  /* 分類放第二欄(最常篩的就是它);分類依據、備料、需停機加在最後面,
+     原本那幾欄的位置不動,使用者在試算表上設過的篩選不會亂掉 */
+  const PS={1:'bad',2:'warn',3:'',4:'mute'};
+  sheets.push({name:'待辦',cols:[{h:'狀態',w:9},{h:'分類',w:7},{h:'類別',w:9},{h:'站別',w:7},{h:'機台',w:13},{h:'內容',w:46},{h:'建立',w:12},{h:'ECD',w:12},{h:'停滯天數',w:9},{h:'完成',w:12},
+      {h:'分類依據',w:16},{h:'備料',w:9},{h:'需停機',w:8}],
+    rows:todos.map(i=>{const done=i.status==='已完成', over=isOver(i), r=Tri.of(i);
+      return [{v:i.status,s:done?'mute':'warn'},done?'':{v:PRI_TXT[r.p],s:PS[r.p]||'mute'},i.cat,...where(i),{v:i.text,s:'w'},D(i.created),
+        i.ecd!=null?{v:i.ecd,date:true,s:over?'dbad':''}:'',done?'':{v:days(i.updated),s:days(i.updated)>=7?'bad':''},D(i.doneAt),
+        done?'':(r.man?'手動':'自動:'+r.why),i.mat||'',r.down===true?'要停機':r.down===false?'不用':'']})});
   const openT=todos.filter(i=>OPEN.includes(i.status));
+  // 總覽最上面先講分類:第一類幾件、第二類幾件——要處理的事先講
+  for(const p of [1,2]){const v=openT.filter(i=>Tri.of(i).p===p);
+    if(v.length) sum.push(['待辦',`第${PRI_TXT[p]}類(${PRI_NAME[p]})`,`${v.length} 筆`,'',p===1?v.slice(0,5).map(i=>i.text.split('\n')[0]).join(' / '):''])}
   for(const c of Cats.names()){const n=openT.filter(i=>i.cat===c).length; if(n) sum.push(['待辦',c,`未結 ${n} 筆`,'',''])}
   // ---- 治工具:一支一列 + 完整履歷 ----
   const fs=fixtures(items).sort((a,b)=>(a.kind||'').localeCompare(b.kind||'')||byCode(a,b));
@@ -3127,6 +3480,10 @@ if('serviceWorker'in navigator&&location.protocol.startsWith('http')){
 /* ---- 起動 ---- */
 (async()=>{
   await Store.init(); await Sync.load(); await stkLoad();
+  {const d=await Store.getMeta('dashSrc'); dashSrc=d&&typeof d.url==='string'&&typeof d.pw==='string'?d:null}   // 電腦看控制台用的(只讀)
+  /* 控制台只在同步時送上去,而同步只在有東西改過時才發生。
+     好幾個小時沒改東西(或剛換新版、規則變了)時,開 app 就順手送一次,電腦上看到的才不會太舊 */
+  if(Sync.cfg&&Date.now()-((await Store.getMeta('dashAt'))||0)>6*36e5) Sync.metaDirty=true;
   // 示範資料只在網址帶 ?demo 時灌。正式用是空的開始。
   if(new URLSearchParams(location.search).has('demo')&&!(await Store.all()).length){
     const S=[
