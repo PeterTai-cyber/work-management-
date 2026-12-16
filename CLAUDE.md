@@ -11,6 +11,7 @@ sw.js                   Service Worker,只快取 app 外殼,不碰資料
 icons/                  安裝圖示(192 / 512 / maskable)
 serve.js                本機測試伺服器,node serve.js → localhost:8080
 backend/Code.gs         雲端同步的後端(Apps Script),貼進使用者自己的 Google 試算表
+backend/Tasks.gs        把 Google Tasks 抄進試算表的「Google Tasks」表(給 Claude 寫工作日誌用,唯讀)
 workmate-v6.html        前一版,留著對照用,不再維護
 ```
 
