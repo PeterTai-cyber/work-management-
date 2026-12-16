@@ -526,6 +526,36 @@ nav div.red b{color:var(--rust);opacity:1;font-weight:800}
   font-family:inherit;font-size:15px;user-select:text;-webkit-user-select:text}
 .dsetup button{width:100%;margin-top:6px;padding:12px;border:0;border-radius:8px;background:var(--teal);color:#fff;
   font-family:inherit;font-size:15px;font-weight:700;cursor:pointer}
+/* 連結、電腦版總表 */
+.plinks{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:6px}
+.plinks a{padding:6px 10px;border:1px solid var(--line);border-radius:8px;font-size:13px;color:var(--ink);text-decoration:none;background:#fff}
+.plinks a:hover{border-color:var(--teal);color:var(--teal)}
+.ptiles{display:grid;grid-template-columns:repeat(7,1fr);gap:10px;margin:4px 0 16px}
+.ptile{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 12px}
+.ptile b{display:block;font-size:28px;line-height:1.1;font-variant-numeric:tabular-nums}
+.ptile span{font-size:12px;color:var(--mute)}
+.ptile.hot{border-color:#E8B9A0;background:#FCF1EB}.ptile.hot b{color:var(--rust)}
+.pgrid{display:grid;grid-template-columns:minmax(0,2.3fr) minmax(0,1fr);gap:16px;align-items:start}
+.psep{font-size:15px;margin:22px 0 10px;color:var(--mute);letter-spacing:.05em}
+.mtab{width:100%;border-collapse:collapse;font-size:13px;table-layout:fixed}
+.mtab th{text-align:left;font-size:11px;color:var(--mute);font-weight:700;padding:6px;border-bottom:1px solid var(--line)}
+.mtab th:nth-child(1){width:118px}.mtab th.n{width:40px}.mtab th:nth-child(6){width:46px}.mtab th:nth-child(7){width:48px}.mtab th:nth-child(10){width:64px}
+.mtab td{padding:7px 6px;border-bottom:1px dashed var(--line);vertical-align:middle}
+.mtab td.n,.mtab th.n{text-align:center}
+.mtab td.n{font-variant-numeric:tabular-nums;font-weight:700}
+.mtab td.z{color:#C9D1CE;font-weight:400}.mtab td.n1{color:var(--rust)}.mtab td.n2{color:#A86A00}
+.mtab tr.sh td{font-weight:800;font-size:12px;letter-spacing:.06em;padding-top:14px;border-bottom:1px solid var(--line)}
+.mtab tr.mr{cursor:pointer}.mtab tr.mr:hover{background:#F3F5F3}.mtab tr.on{background:#E6F0EC}
+.mtab td.mn{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:600}
+.mtab td.tx{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#3B4A46}
+.mtab td.tx b{color:var(--ink);margin-right:3px}
+.mtab td.lk a{color:var(--teal);font-weight:700;text-decoration:none;font-size:12px}
+.mtab .mute{color:var(--mute);font-weight:400}
+.pdet h3{display:flex;justify-content:space-between;align-items:center}
+.pclose{font-size:12px;color:var(--teal);cursor:pointer;font-weight:700}
+.pdg{display:grid;grid-template-columns:1.1fr 1fr;gap:18px}
+.prec{display:grid;grid-template-columns:62px auto 1fr;gap:4px 8px;align-items:baseline;font-size:13px;padding:6px 0;border-bottom:1px dashed var(--line)}
+.prec b{font-variant-numeric:tabular-nums}.prec div{grid-column:1/-1;color:#3B4A46;line-height:1.5}
 /* 電腦:控制台攤成三欄。左邊要注意的,中間今天要做的,右邊各區 */
 @media (min-width:900px){
   #wrap.wide{max-width:1320px}
@@ -831,6 +861,7 @@ const Store=(()=>{
       deleted:!!o.deleted,dirty:!!o.dirty};
   };
   return{
+    fix,   // 電腦版從後端拿回來的原始資料也要過同一道正規化
     async init(){idb=await openDB(); await Cats.load(); await Opts.load()},
     async all(){const r=idb?(await tx('items','readonly',s=>s.getAll()))||[]:[...mem.values()];return r.map(fix)},
     async put(o){mem.set(o.id,o); if(idb) await tx('items','readwrite',s=>s.put(o)); return o},
@@ -2213,7 +2244,8 @@ async function dashFetch(force){
   if(r===null) dashToday.err='連不到後端';
   else if(r==='old'||(!r.today&&!r.error)) dashToday.err='後端是舊版:把最新的 Code.gs 貼進 Apps Script 並重新部署';
   else if(!r.ok||r.error) dashToday.err=r.error||'後端回報錯誤';
-  else{dashToday.err=''; dashToday.data=r.today; if(!local) dashRemote=r.dash||{none:true}}
+  else{dashToday.err=''; dashToday.data=r.today; dashLinks=Array.isArray(r.links)?r.links:dashLinks;
+    if(!local){dashRemote=r.dash||{none:true}; if(Array.isArray(r.items)) dashItems=r.items.map(Store.fix)}}
   if(fam==='控制台') render();
 }
 
@@ -2259,7 +2291,7 @@ function dToday(M){
   return h}
 function renderDash(L,C){
   const local=all.some(i=>i.family==='待辦');
-  const M=local?Dash.build(all):dashRemote&&!dashRemote.none?dashRemote:null;
+  const M=local?Dash.build(all):dashRemote&&!dashRemote.none?dashRemote:dashItems?Dash.build(dashItems):null;
   dashFetch();
   if(!local&&!dashSrcOf()){
     C.textContent='';
@@ -2277,7 +2309,7 @@ function renderDash(L,C){
   if(!M){
     C.textContent='';
     L.innerHTML=`<div class="empty">${dashToday.err?esc(dashToday.err)
-      :dashRemote&&dashRemote.none?'試算表裡還沒有控制台的資料。<br>手機更新到新版、同步一次之後就會有。'
+      :dashRemote&&dashRemote.none&&!dashItems?'試算表裡還沒有資料。<br>手機更新到新版、同步一次之後就會有。'
       :'讀取中…'}</div>`+(local?'':'<div class="dmore" id="dsOut">換一組網址 / 密碼</div>');
     const o=$('dsOut'); if(o) o.onclick=async()=>{dashSrc=null; dashRemote=null; dashToday={at:0,data:null,err:'',busy:false}; await Store.setMeta('dashSrc',null); render()};
     return}
@@ -2286,7 +2318,8 @@ function renderDash(L,C){
   const colA=dSec('p1',`<i class="dred${n1?'':' off'}"></i>第一類 · 必須`,n1,
       n1?dMore('p1',M.p1,dRow,8)+(n1>3?'<div class="dnote">第一類超過 3 件:其中應該有幾件其實是第二類,點進去改分類。</div>':'')
         :'<div class="dok">沒有紅燈。沒有停機異常,也沒有快到期的稽核。</div>',n1?'hot':'');
-  const colB=dSec('today','今天',null,dToday(M))
+  const wide=innerWidth>=900;
+  const colB=(wide?'':dSec('today','今天',null,dToday(M)))
     +dSec('p2','第二類 · 待修',M.p2.length,
       `<div class="dstat2">${[['料到了,可以修',M.p2.filter(x=>x.mat==='料到了').length],['已請料',M.p2.filter(x=>x.mat==='已請料').length],
         ['要停機才能修',M.p2.filter(x=>x.down).length]].map(([k,v])=>`<span><b>${v}</b>${k}</span>`).join('')}</div>`
@@ -2309,10 +2342,99 @@ function renderDash(L,C){
     +(M.olds.length?dSec('old',`超過 ${OLD_DAYS} 天沒動的待辦`,M.olds.length,
       `<div class="dnote">${[2,3,4].map(p=>[p,M.olds.filter(x=>x.p===p).length]).filter(x=>x[1]).map(([p,n])=>`${PRI_TXT[p]}類 ${n}`).join(' · ')}。做完的在 app 裡按完成,這裡就會變少。</div>`
       +(dashMore.has('old')?M.olds.map(dRow).join('')+'<div class="dmore" data-dmore="old">收起來</div>':'<div class="dmore" data-dmore="old">展開 ›</div>'),'mute'):'');
-  L.innerHTML=`<div class="dgrid"><div class="dcol">${colA}</div><div class="dcol">${colB}</div><div class="dcol">${colC}</div></div>`
+  const grid=`<div class="dgrid"><div class="dcol">${colA}</div><div class="dcol">${colB}</div><div class="dcol">${colC}</div></div>`;
+  L.innerHTML=(wide?pcTop(M,local?all:dashItems||[])+`<h2 class="psep">要處理的事</h2>`+grid:grid+linkSec())
     +(local?'':'<div class="dmore" id="dsOut">換一組網址 / 密碼</div>');
+  const det=document.querySelector('.pdet'); if(det&&dashMacScroll){dashMacScroll=false; det.scrollIntoView({block:'nearest',behavior:'smooth'})}
   const o=$('dsOut'); if(o) o.onclick=async()=>{dashSrc=null; dashRemote=null; dashToday={at:0,data:null,err:'',busy:false}; await Store.setMeta('dashSrc',null); render()};
 }
+
+/* ===== 電腦版控制台 =====
+   使用者要的是「電腦上一眼看到所有機台的狀況,和所有要用的連結」。
+   手機那份摘要(Dash.build)只有要處理的事;電腦另外從後端拿全部的原始資料(只讀),
+   照機台排成一張總表:每台幾件一~四類、保養逾期、治工具、最近一次異常、最近一筆紀錄、照片資料夾。
+   點一列,下面攤開那一台的全部待辦和紀錄。
+   連結(雲端硬碟資料夾、索引、日誌…)放在使用者試算表的「連結」表——網址不進程式碼,儲存庫是公開的 */
+let dashItems=null, dashLinks=null, dashMac=null, dashMacScroll=false;
+function macRows(items,M){
+  const now=Date.now(), key=i=>(i.sta||'')+'|'+(i.mac||'');
+  const todos=items.filter(i=>i.family==='待辦'&&OPEN.includes(i.status));
+  const recs=items.filter(i=>i.family==='紀錄'&&!isFx(i.family,i.cat)&&i.at<=now);
+  const rows=[];
+  for(const sta of STA){for(const mac of STATIONS[sta]) rows.push({sta,mac}); rows.push({sta,mac:''})}
+  rows.push({sta:'',mac:''});
+  const seen=new Set(rows.map(r=>r.sta+'|'+r.mac));
+  for(const i of [...todos,...recs]) if(!seen.has(key(i))){seen.add(key(i)); rows.push({sta:i.sta||'',mac:i.mac||''})}
+  const L=dashLinks||[];
+  for(const r of rows){
+    r.k=r.sta+'|'+r.mac;
+    r.todos=todos.filter(i=>key(i)===r.k).map(i=>Dash.item(i));
+    r.n=[0,1,2,3,4].map(p=>r.todos.filter(x=>x.p===p).length);
+    r.recs=recs.filter(i=>key(i)===r.k).sort((a,b)=>b.at-a.at);
+    r.abn=r.recs.find(i=>/異常/.test(i.cat));
+    r.pm=(M&&M.pm||[]).filter(x=>(x.sta||'')===r.sta&&(x.mac||'')===r.mac);
+    r.fx=r.mac==='主線'?(M&&M.fx||[]).filter(f=>f.sta===r.sta):[];
+    // 照片:有那台機台自己的資料夾就用,沒有就用站別的
+    r.links=L.filter(l=>r.sta&&l.sta===r.sta&&(l.mac||'')===r.mac);
+    if(!r.links.length&&r.mac) r.links=L.filter(l=>r.sta&&l.sta===r.sta&&!l.mac).map(l=>({...l,up:true}));
+  }
+  // 站別的機台一律列出來(全覽);「未指定機台」那種列只在有東西時才出現
+  return rows.filter(r=>r.mac&&STATIONS[r.sta]&&STATIONS[r.sta].includes(r.mac)||r.todos.length||r.recs.length);
+}
+const recTxt=i=>[i.major&&shortM(i.major),i.minors&&i.minors.length?i.minors.join('、'):'',i.text].filter(Boolean).join(' · ');
+const first=(t,n)=>{const s=String(t||'').split('\n')[0]; return s.length>n?s.slice(0,n)+'…':s};
+const linkA=l=>`<a href="${esc(l.url)}" target="_blank" rel="noopener"${l.note?` title="${esc(l.note)}"`:''}>${esc(l.name)}</a>`;
+function linkSec(){
+  const L=dashLinks||[];
+  if(!L.length) return dashSrcOf()?dSec('links','連結',null,'<div class="dnote">在試算表的「連結」表加上資料夾、文件的網址,這裡就會出現。</div>'):'';
+  const groups=[...new Set(L.map(l=>l.group))];
+  return dSec('links','連結',null,groups.map(g=>`<div class="dsep">${esc(g)}</div><div class="plinks">${L.filter(l=>l.group===g).map(linkA).join('')}</div>`).join(''));
+}
+function pcTop(M,items){
+  const rows=macRows(items,M), now=Date.now();
+  const open=items.filter(i=>i.family==='待辦'&&OPEN.includes(i.status));
+  const overEcd=open.filter(i=>i.ecd!=null&&d0(i.ecd)<today).length;
+  const abn30=items.filter(i=>i.family==='紀錄'&&/異常/.test(i.cat)&&i.at<=now&&days(i.at)<=30).length;
+  const T=dashToday.data, tdone=T&&T.tasks?T.tasks.filter(x=>x.status==='已完成').length:null;
+  const tile=(n,t,hot)=>`<div class="ptile${hot&&n?' hot':''}"><b>${n==null?'–':n}</b><span>${t}</span></div>`;
+  const tiles=`<div class="ptiles">${tile(M.p1.length,'第一類 · 必須',1)}${tile(M.p2.length,`第二類 · 待修${M.p2.filter(x=>x.mat==='料到了').length?` · 料到 ${M.p2.filter(x=>x.mat==='料到了').length}`:''}`)}
+    ${tile(overEcd,'ECD 逾期',1)}${tile(M.pm.filter(x=>x.over).length,'保養超過週期',1)}${tile(M.fx.length,'治工具待處理')}
+    ${tile(abn30,'近 30 天重大異常',1)}${tile(tdone,'今天 Tasks 完成')}</div>`;
+  const num=(n,c='')=>`<td class="n ${n?c:'z'}">${n||'·'}</td>`;
+  let lastSta=null, body='';
+  for(const r of rows){
+    if(r.sta!==lastSta){lastSta=r.sta; body+=`<tr class="sh"><td colspan="10">${r.sta||'沒寫站別'}</td></tr>`}
+    const pmOver=r.pm.filter(x=>x.over).length, pmNear=r.pm.length-pmOver;
+    body+=`<tr class="mr${dashMac===r.k?' on':''}" data-mac="${esc(r.k)}">
+      <td class="mn">${r.mac?`<span class="mdot ${macColor(r.mac)}"></span>${esc(r.mac)}`:'<span class="mute">未指定機台</span>'}</td>
+      ${num(r.n[1],'n1')}${num(r.n[2],'n2')}${num(r.n[3])}${num(r.n[4])}
+      <td class="n ${pmOver?'n1':pmNear?'n2':'z'}">${pmOver?`逾 ${pmOver}`:pmNear?`近 ${pmNear}`:'·'}</td>
+      <td class="n ${r.fx.length?'n2':'z'}">${r.fx.length||'·'}</td>
+      <td class="tx">${r.abn?`<b>${md(r.abn.at)}</b> ${esc(first(r.abn.text,22))}`:''}</td>
+      <td class="tx">${r.recs[0]?`<b>${md(r.recs[0].at)}</b> ${esc(catLabel(r.recs[0].cat))} · ${esc(first(recTxt(r.recs[0]),18))}`:''}</td>
+      <td class="lk">${r.links.map(l=>`<a href="${esc(l.url)}" target="_blank" rel="noopener" title="${esc(l.name)}">${l.up?esc(r.sta):'照片'}</a>`).join(' ')}</td></tr>`;
+  }
+  const table=dSec('macs','機台總表',null,`<table class="mtab"><thead><tr><th>機台</th><th class="n">一</th><th class="n">二</th><th class="n">三</th><th class="n">四</th>
+    <th class="n">保養</th><th class="n">治工具</th><th>最近異常</th><th>最近紀錄</th><th>照片</th></tr></thead><tbody>${body}</tbody></table>
+    <div class="dnote">點一台看它的全部待辦和紀錄。一~四是還沒結的待辦件數。</div>`);
+  const sel=rows.find(r=>r.k===dashMac);
+  let det='';
+  if(sel){
+    const pmRow=x=>`<div class="dline${x.over?' red':''}"><span>${esc(x.cat)} · ${esc(x.major)}</span><span>${days(x.last)} 天 / 每 ${x.cycle} 天</span></div>`;
+    const grp=[1,2,3,4,0].map(p=>[p,sel.todos.filter(x=>x.p===p)]).filter(x=>x[1].length)
+      .map(([p,l])=>`<div class="dsep">${p?`${PRI_TXT[p]}類 · ${PRI_NAME[p]}`:'不分類'}(${l.length})</div>`+l.map(dRow).join('')).join('');
+    const recRow=i=>`<div class="prec"><b>${days(i.at)>300?new Date(i.at).getFullYear()+'/':''}${md(i.at)}</b><span class="tag">${esc(catLabel(i.cat))}</span><div>${esc(recTxt(i)).replace(/\n/g,'<br>')}</div></div>`;
+    det=`<section class="dsec pdet"><h3>${esc(sel.sta||'沒寫站別')} · ${esc(sel.mac||'未指定機台')}<span class="pclose" data-mac="${esc(sel.k)}">收起來 ✕</span></h3>
+      <div class="pdg"><div><div class="dsep">還沒結的待辦 ${sel.todos.length}</div>${grp||'<div class="dok">沒有未結的待辦。</div>'}</div>
+      <div>${sel.pm.length?`<div class="dsep">保養</div>${sel.pm.map(pmRow).join('')}`:''}
+        ${sel.fx.length?`<div class="dsep">治工具待處理</div>${sel.fx.map(f=>`<div class="dline"><span><b>${esc(f.code)}</b> ${f.st}${f.why?` · ${esc(f.why)}`:''}</span><span>${days(f.since)} 天</span></div>`).join('')}`:''}
+        ${sel.links.length?`<div class="dsep">照片</div><div class="plinks">${sel.links.map(linkA).join('')}</div>`:''}
+        <div class="dsep">紀錄(最近 ${Math.min(30,sel.recs.length)} 筆,共 ${sel.recs.length})</div>
+        ${sel.recs.slice(0,30).map(recRow).join('')||'<div class="dnote">沒有紀錄。</div>'}</div></div></section>`;
+  }
+  return tiles+`<div class="pgrid"><div>${table}${det}</div><div>${dSec('today','今天',null,dToday(M))}${linkSec()}</div></div>`;
+}
+addEventListener('resize',()=>{clearTimeout(window.__rz); window.__rz=setTimeout(()=>{if(fam==='控制台') render()},200)});
 
 async function render(){
   if(dragging) return;
@@ -2646,6 +2768,8 @@ $('list').onclick=async e=>{
     await render();
     const el=document.querySelector(`[data-did="${CSS.escape(it.id)}"]`); if(el) el.scrollIntoView({block:'center'});
     return}
+  const mr=e.target.closest('[data-mac]');
+  if(mr&&!e.target.closest('a')){const k=mr.dataset.mac; dashMac=dashMac===k?null:k; dashMacScroll=!!dashMac; render(); return}
   const dm=e.target.closest('[data-dmore]');
   if(dm){const k=dm.dataset.dmore; dashMore.has(k)?dashMore.delete(k):dashMore.add(k); render(); return}
   const a=e.target.closest('[data-a]');

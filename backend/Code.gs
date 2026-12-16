@@ -63,7 +63,7 @@ function doPost(e) {
    控制台(op=today / op=dash)會回行事曆和工作資料,一定要密碼。 */
 function doGet(e) {
   const p = (e && e.parameter) || {};
-  const res = { ok: true, hello: '工作管理助手後端在線上', v: 3 };
+  const res = { ok: true, hello: '工作管理助手後端在線上', v: 4 };
   if (p.nonce) {
     const last = JSON.parse(PropertiesService.getScriptProperties().getProperty('LAST') || 'null');
     res.last = last && last.nonce === p.nonce ? last : null;
@@ -72,6 +72,9 @@ function doGet(e) {
     if (PASSWORD === '請改成你自己的密碼' || p.pw !== PASSWORD) { res.ok = false; res.error = '密碼不對'; }
     else {
       try { if (p.op === 'dash') res.dash = readDash(); } catch (err) { res.dashErr = String(err && err.message || err); }
+      // 電腦版要看每一台機台的全部資料,所以連原始資料一起給(只讀;沒刪掉的才給)
+      try { if (p.op === 'dash') res.items = readItems(); } catch (err) { res.itemsErr = String(err && err.message || err); }
+      try { res.links = readLinks(); } catch (err) { res.linksErr = String(err && err.message || err); }
       res.today = todayInfo();
     }
   }
@@ -96,6 +99,27 @@ function readDash() {
   const ws = SpreadsheetApp.getActive().getSheetByName(DASH);
   if (!ws || ws.getLastRow() < 1) return null;
   return JSON.parse(ws.getRange(1, 1, ws.getLastRow(), 1).getValues().map(r => r[0]).join(''));
+}
+function readItems() {
+  const ws = SpreadsheetApp.getActive().getSheetByName(RAW);
+  if (!ws || ws.getLastRow() < 2) return [];
+  const out = [];
+  for (const r of ws.getRange(2, 6, ws.getLastRow() - 1, 2).getValues()) {
+    if (r[0] == 1 || !r[1]) continue;
+    try { const o = JSON.parse(r[1]); if (!o.deleted) out.push(o); } catch (e) {}
+  }
+  return out;
+}
+/* 「連結」表是使用者自己維護的(雲端硬碟資料夾、文件、常用網站)。
+   網址只存在他的試算表裡,不進程式碼——儲存庫是公開的。
+   欄位:分組、名稱、網址、站別、機台、說明。站別機台有填的,會掛在那台機台那一列 */
+const LINKS = '連結';
+function readLinks() {
+  const ws = SpreadsheetApp.getActive().getSheetByName(LINKS);
+  if (!ws || ws.getLastRow() < 2) return [];
+  return ws.getRange(2, 1, ws.getLastRow() - 1, 6).getDisplayValues()
+    .filter(r => r[1] && /^https?:\/\//.test(r[2]))
+    .map(r => ({ group: r[0] || '其他', name: r[1], url: r[2], sta: r[3], mac: r[4], note: r[5] }));
 }
 /* 今明兩天的行事曆,加上 Google Tasks 裡今明到期、已逾期、今天完成的(Tasks.gs 抄進來的那張表)。
    哪一部分壞了就只少那一部分,不要整個控制台開不起來。
