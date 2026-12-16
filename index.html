@@ -2299,8 +2299,8 @@ function renderDash(L,C){
     +dSec('fx','治工具',M.fx.length,
       (fxCount.length?`<div class="dstat2">${fxCount.map(([k,v])=>`<span><b>${v}</b>${k}</span>`).join('')}</div>`:'')
       +(M.fx.length?dMore('fx',M.fx,fxRow,6):'<div class="dok">掛籃、飛靶都正常。</div>'))
-    +dSec('proj','改善專案',null,M.proj.map(p=>`<div class="dline${p.last==null||days(p.last)>=14?' red':''}"><span>${esc(p.name)}</span><span>${
-      p.last==null?'還沒有進度':`${agoTxt(days(p.last))}更新`}</span></div>`).join(''))
+    +(!M.proj.some(p=>p.n)?'':dSec('proj','改善專案',null,M.proj.map(p=>`<div class="dline${p.last==null||days(p.last)>=14?' red':''}"><span>${esc(p.name)}</span><span>${
+      p.last==null?'還沒有進度':`${agoTxt(days(p.last))}更新`}</span></div>`).join('')))
     +(M.abn.cats?dSec('abn','重大異常',null,`<div class="dbars">${M.abn.months.map(x=>`<div><i style="height:${Math.round(x.n/mx*46)+2}px"></i><b>${x.n}</b><span>${x.m}月</span></div>`).join('')}</div>`
       +(M.abn.byMac.length?`<div class="dsep">近半年最多的機台</div>`+M.abn.byMac.map(([k,v])=>`<div class="dline"><span>${esc(k)}</span><span>${v} 件</span></div>`).join(''):'')):'')
     +(M.olds.length?dSec('old',`超過 ${OLD_DAYS} 天沒動的待辦`,M.olds.length,
@@ -2340,7 +2340,10 @@ async function render(){
 
   const openN=all.filter(i=>i.family==='待辦'&&OPEN.includes(i.status)).length;
   const N=$('nav');
-  N.innerHTML=['待辦','紀錄','專案','調查','控制台'].map(f=>{
+  // 專案頁拿掉了(使用者:沒什麼用)。只有手機裡真的還有專案資料時才長回來,資料不能沒地方看
+  const hasProj=all.some(i=>i.family==='專案');
+  if(fam==='專案'&&!hasProj) fam='待辦';
+  N.innerHTML=['待辦','紀錄',...(hasProj?['專案']:[]),'調查','控制台'].map(f=>{
     // 治工具一支會有好幾筆事件,算「支」不算「筆」,已報廢的不算
     // 控制台的數字是第一類有幾件——那是唯一要你馬上看的數字
     const n=f==='控制台'?all.filter(i=>i.family==='待辦'&&OPEN.includes(i.status)&&Tri.of(i).p===1).length
@@ -3167,9 +3170,9 @@ async function buildSheets(){
   }
   // ---- 專案 ----
   const ps=items.filter(i=>i.family==='專案').sort((a,b)=>a.cat.localeCompare(b.cat)||b.at-a.at);
-  sheets.push({name:'專案',cols:[{h:'專案',w:24},{h:'日期',w:12},{h:'站別',w:7},{h:'進度',w:60}],
+  if(ps.length) sheets.push({name:'專案',cols:[{h:'專案',w:24},{h:'日期',w:12},{h:'站別',w:7},{h:'進度',w:60}],
     rows:ps.map(i=>[{v:i.cat,s:'b'},D(i.at),i.sta,{v:i.text,s:'w'}])});
-  for(const p of FAM.專案.cats){const l=ps.find(i=>i.cat===p), d=l?days(l.at):null;
+  if(ps.length) for(const p of FAM.專案.cats){const l=ps.find(i=>i.cat===p), d=l?days(l.at):null;
     if(d===null||d>=14) sum.push(['專案',p,d===null?'沒有進度':`${d} 天沒更新`,'',''])}
   // ---- 調查:一個量測點一列,電腦上才好做樞紐分析 ----
   const sv=items.filter(i=>i.family==='調查').sort((a,b)=>b.at-a.at);
@@ -3504,8 +3507,6 @@ if('serviceWorker'in navigator&&location.protocol.startsWith('http')){
       ['待辦','請購','EPG','Plasma','','','O-ring 氟橡膠 × 20','已完成',45,40,40],
       ['待辦','領料','EPG','IPQC','','','校正砝碼組','已完成',37,31,31],
       ['紀錄','更換備品紀錄','ECU','敘豐A part','','','天車導輪 × 2,原廠件','—',8,8,null],
-      ['專案','化銅線漏液改善追蹤','ECU','','','','第三槽接頭全數改為法蘭式,觀察兩週未再滲漏','—',9,9,null],
-      ['專案','鎳鈀金線漏液改善追蹤','EPG','','','','加裝洩漏偵測感測器,已完成配線待測試','—',18,18,null]
     ];
     for(const [family,cat,sta,mac,code,event,text,status,cd,ud,dd] of S){
       const c=today-cd*DAY, ev=[{at:c,to:'建立'}];
