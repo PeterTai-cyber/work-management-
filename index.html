@@ -1216,6 +1216,7 @@ const Tri={
     if(i.mat!=='料到了'&&/換|請購|料|備品|買/.test(t)) return {w:'待備料',man:false,why:'內文要換東西、要料'};
     if(i.down===true) return {w:'待停機',man:false,why:'你點過要停機才能修'};
     if(/停機|排液|保養日|停線/.test(t)) return {w:'待停機',man:false,why:'內文要停機'};
+    if(/漏(?!氣)|滲|補焊|重纏|重鎖/.test(t)) return {w:'待停機',man:false,why:'漏液:補漏通常要停機排液'};
     return {w:'其他',man:false,why:'內文看不出卡在哪'};
   },
   /* 內文裡手寫的日期(「12/30 工安…」「12/31工安稽核…」)當成建議的 ECD。
