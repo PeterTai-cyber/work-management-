@@ -526,6 +526,10 @@ nav div.red b{color:var(--rust);opacity:1;font-weight:800}
   font-family:inherit;font-size:15px;user-select:text;-webkit-user-select:text}
 .dsetup button{width:100%;margin-top:6px;padding:12px;border:0;border-radius:8px;background:var(--teal);color:#fff;
   font-family:inherit;font-size:15px;font-weight:700;cursor:pointer}
+/* 待維修的分段標題 */
+.wsec{display:flex;align-items:baseline;gap:8px;margin:14px 2px 6px;font-size:13px;color:var(--mute)}
+.wsec b{font-size:15px;color:var(--ink)}.wsec span{font-weight:700;font-variant-numeric:tabular-nums}
+.wsec:first-child{margin-top:2px}
 /* 連結、電腦版總表 */
 .plinks{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:6px}
 .plinks a{padding:6px 10px;border:1px solid var(--line);border-radius:8px;font-size:13px;color:var(--ink);text-decoration:none;background:#fff}
@@ -850,6 +854,7 @@ const Store=(()=>{
       pri:family==='待辦'&&[1,2,3,4].includes(o.pri)?o.pri:null,
       mat:family==='待辦'&&MAT.includes(o.mat)?o.mat:'',
       down:family==='待辦'&&typeof o.down==='boolean'?o.down:null,
+      wait:family==='待辦'&&WAIT.includes(o.wait)?o.wait:'',
       /* 手動排序用。沒排過的就用建立時間換算:越新的值越小、排越前面,
          剛好等於原本「新的在最上面」的順序,所以舊資料不會突然重排。 */
       order:typeof o.order==='number'?o.order:-(o.created||Date.now()),
@@ -1174,6 +1179,11 @@ const Data={
    筆記類別和「固定 每月…」這種週期提醒不分類(0),控制台不算它們。
    規則只用來「猜」,使用者在卡片上改過的(pri)永遠優先。猜錯的就改,改多了再回頭調規則。 */
 const MAT=['不用料','已請料','料到了'];
+/* 待維修卡在哪(使用者要求:待維修底下分小項,不然看不清楚)。
+   沒手動選的照內文猜,跟分類一樣「先猜、改猜錯的」。三個都不是的叫「其他」,不能讓它消失 */
+const WAIT=['待備料','待停機','待廠商'];
+const WAIT_ALL=[...WAIT,'其他'];
+const VENDOR=/委外|廠商|上村|宜昇|貿揚|弘揚|鴻睿|基恩斯|三曄|keyence|請.{0,4}(焊|修)|外修|送修|報價/i;
 const PRI_TXT=['不分類','一','二','三','四'];
 const PRI_NAME=['不分類','必須','待修','一般','有空'];
 const OLD_DAYS=90;   // 超過這麼久沒動的,控制台收成一行(第一類除外),不然 9 月匯進來的那批會淹掉真正在進行的事
@@ -1194,8 +1204,20 @@ const Tri={
     if(/待有空|有空|研究看看|自己買|整理/.test(t)) return {p:4,why:'有空再做',down};
     return {p:3,why:'一般工作',down};
   },
-  of(i){const g=this.guess(i), down=i.down??g.down;
-    return i.pri?{p:i.pri,why:'你設定的',down,man:true}:{...g,down,man:false}},
+  of(i){const g=this.guess(i), w=this.wait(i), down=w.w==='待停機'||(i.down??g.down)===true||null;
+    return i.pri?{p:i.pri,why:'你設定的',down,man:true,w:w.w,wman:w.man,wwhy:w.why}:{...g,down,man:false,w:w.w,wman:w.man,wwhy:w.why}},
+  /* 卡在哪:廠商 → 備料 → 停機,前面的先擋住就算前面的。
+     料到了就不算待備料(換下一個卡點);以前點過「要停機才能修」的照樣算待停機 */
+  wait(i){
+    if(i.wait) return {w:i.wait,man:true,why:'你設定的'};
+    const t=i.text||'';
+    if(VENDOR.test(t)) return {w:'待廠商',man:false,why:'內文提到廠商、委外'};
+    if(i.mat==='已請料') return {w:'待備料',man:false,why:'備料是已請料'};
+    if(i.mat!=='料到了'&&/換|請購|料|備品|買/.test(t)) return {w:'待備料',man:false,why:'內文要換東西、要料'};
+    if(i.down===true) return {w:'待停機',man:false,why:'你點過要停機才能修'};
+    if(/停機|排液|保養日|停線/.test(t)) return {w:'待停機',man:false,why:'內文要停機'};
+    return {w:'其他',man:false,why:'內文看不出卡在哪'};
+  },
   /* 內文裡手寫的日期(「12/30 工安…」「12/31工安稽核…」)當成建議的 ECD。
      只是建議,不自動寫進去:「10/31 稽核」可能是稽核那天,不一定是期限 */
   hint(i){
@@ -1404,9 +1426,11 @@ function triRows(i,r){
   let h=`<div class="trow"><span class="tl">分類</span>${[1,2,3,4].map(p=>b('pri',p,PRI_TXT[p],r.p===p,' p'+p)).join('')}${
     i.pri?b('pri',0,'自動',false):''}</div>
     <div class="twhy">${r.man?`你設定的:${PRI_NAME[r.p]}`:`自動判斷:${r.p?PRI_NAME[r.p]+' · ':''}${r.why}`}</div>`;
-  if(r.p===2||i.cat==='待維修')
-    h+=`<div class="trow"><span class="tl">備料</span>${MAT.map(m=>b('mat',m,m,i.mat===m)).join('')}</div>
-      <div class="trow"><span class="tl">停機</span>${b('down',1,'要停機才能修',r.down===true)}${b('down',0,'不用停機',r.down===false)}</div>`;
+  if(r.p===2||i.cat==='待維修'){
+    h+=`<div class="trow"><span class="tl">卡在</span>${WAIT.map(w=>b('wait',w,w.slice(1),r.w===w)).join('')}${i.wait?b('wait','','自動',false):''}</div>
+      <div class="twhy">${r.wman?`你設定的:${r.w}`:`自動判斷:${r.w} · ${r.wwhy}`}</div>`;
+    if(r.w==='待備料'||i.mat) h+=`<div class="trow"><span class="tl">備料</span>${MAT.map(m=>b('mat',m,m,i.mat===m)).join('')}</div>`;
+  }
   return h}
 function cardTodo(i,ex){
   const done=i.status==='已完成', d=days(i.updated), k=kOf(i), r=done?{p:0}:Tri.of(i);
@@ -2173,7 +2197,7 @@ const dashMore=new Set();   // 哪幾段展開了「還有 N 筆」
 const Dash={
   item(i){const r=Tri.of(i);
     return {id:i.id,text:String(i.text||'').slice(0,160),cat:i.cat,sta:i.sta,mac:i.mac,ecd:i.ecd,
-      updated:i.updated,created:i.created,p:r.p,why:r.why,man:r.man,mat:i.mat,down:r.down,hint:Tri.hint(i)}},
+      updated:i.updated,created:i.created,p:r.p,why:r.why,man:r.man,mat:i.mat,down:r.down,w:r.w,hint:Tri.hint(i)}},
   build(items){
     const now=Date.now();
     const todos=items.filter(i=>i.family==='待辦');
@@ -2184,7 +2208,7 @@ const Dash={
     const ecdKey=x=>x.ecd==null?Infinity:x.ecd;
     const p1=live.filter(x=>x.p===1).sort((a,b)=>ecdKey(a)-ecdKey(b)||a.updated-b.updated);
     // 二類:料到了的先(可以修了),再來是不用停機的,要停機的、還在等料的排後面
-    const mk=x=>x.mat==='料到了'?0:x.mat==='已請料'?3:x.down?2:1;
+    const mk=x=>x.mat==='料到了'?0:x.w==='其他'?1:x.w==='待停機'?2:x.w==='待廠商'?3:4;
     const p2=live.filter(x=>x.p===2).sort((a,b)=>mk(a)-mk(b)||ecdKey(a)-ecdKey(b)||a.updated-b.updated);
     // 三類推薦:有 ECD 的照到期,其他新的在前(最近記的通常才是在進行的)
     const p3=live.filter(x=>x.p===3).sort((a,b)=>ecdKey(a)-ecdKey(b)||b.created-a.created);
@@ -2257,7 +2281,8 @@ function dRow(x){
   const t=x.text.split('\n'), first=esc(t[0]), rest=t.length>1?`<div class="dsub">${esc(t.slice(1).join(' · '))}</div>`:'';
   const chips=[];
   if(x.p===2&&x.mat) chips.push(`<span class="dchip${x.mat==='料到了'?' ok':''}">${x.mat}</span>`);
-  if(x.p===2&&x.down) chips.push('<span class="dchip">要停機</span>');
+  const xw=x.w||(x.down?'待停機':'');
+  if(x.p===2&&WAIT.includes(xw)) chips.push(`<span class="dchip">${xw}</span>`);
   if((x.p===1||x.p===2)&&x.ecd==null) chips.push(`<span class="dchip warn">沒填 ECD${x.hint?` · 內文寫 ${md(x.hint)}`:''}</span>`);
   return `<div class="drow" data-go="${esc(x.id)}"><div class="bar ${macColor(x.mac)}"></div><div class="dmain">
     <div class="meta"><span class="tag ${Cats.colorOf(x.cat)}">${esc(x.cat)}</span>${priTag(x)}${loc(x)}${whenBadge(x)}</div>
@@ -2321,8 +2346,8 @@ function renderDash(L,C){
   const wide=innerWidth>=900;
   const colB=(wide?'':dSec('today','今天',null,dToday(M)))
     +dSec('p2','第二類 · 待修',M.p2.length,
-      `<div class="dstat2">${[['料到了,可以修',M.p2.filter(x=>x.mat==='料到了').length],['已請料',M.p2.filter(x=>x.mat==='已請料').length],
-        ['要停機才能修',M.p2.filter(x=>x.down).length]].map(([k,v])=>`<span><b>${v}</b>${k}</span>`).join('')}</div>`
+      `<div class="dstat2">${[['料到了,可以修',M.p2.filter(x=>x.mat==='料到了').length],
+        ...WAIT.map(w=>[w,M.p2.filter(x=>(x.w||(x.down?'待停機':''))===w).length])].map(([k,v])=>`<span><b>${v}</b>${k}</span>`).join('')}</div>`
       +dMore('p2',M.p2,dRow,6))
     +dSec('p3','第三類 · 一般',M.p3.length,dMore('p3',M.p3,dRow,5)
       +`<div class="dnote">第四類(有空再做)${M.p4.length} 筆${M.skip?` · 不分類(筆記、固定提醒)${M.skip} 筆`:''}</div>`);
@@ -2554,7 +2579,10 @@ async function render(){
     const hot=v.filter(i=>i.ecd==null&&days(i.updated)>=7).length;
     C.textContent=over?`未結 ${v.length} · 逾期 ${over}`
       :hot?`未結 ${v.length} · 停滯 ${hot}`:`未結 ${v.length}`;
-    L.innerHTML=v.length?v.map(i=>cardTodo(i,open===i.id)).join('')
+    /* 待維修照「卡在哪」分段:待備料 → 待停機 → 待廠商 → 其他。段裡照原本的順序 */
+    const waitGroups=()=>WAIT_ALL.map(w=>[w,v.filter(i=>Tri.wait(i).w===w)]).filter(x=>x[1].length)
+      .map(([w,l])=>`<div class="wsec"><b>${w}</b><span>${l.length}</span></div>`+l.map(i=>cardTodo(i,open===i.id)).join('')).join('');
+    L.innerHTML=v.length?(sub==='待維修'?waitGroups():v.map(i=>cardTodo(i,open===i.id)).join(''))
       :`<div class="empty">${fltOn()
         ?`這個範圍沒有未結的${sub}。`
         :`沒有未結的${sub}。<br>按右下角記一筆。`}</div>`;
@@ -2757,9 +2785,11 @@ $('list').onclick=async e=>{
     const {i:id,tri:k,v}=tb.dataset, it=all.find(x=>x.id===id); if(!it) return;
     const patch=k==='pri'?{pri:+v||null}
       :k==='mat'?{mat:it.mat===v?'':v}   // 再按一次同一顆 = 取消
+      :k==='wait'?{wait:it.wait===v?'':v}
       :{down:it.down===(v==='1')?null:v==='1'};
     await Data.triage(id,patch); await render();
     if(k==='pri') toast(+v?`改成${PRI_TXT[+v]}類(${PRI_NAME[+v]})`:'改回自動判斷');
+    if(k==='wait') toast(v&&it.wait!==v?`改成${v}`:'改回自動判斷');
     Sync.push(); return}
   const g=e.target.closest('[data-go]');
   if(g){const it=all.find(x=>x.id===g.dataset.go); if(!it) return;
@@ -3233,11 +3263,11 @@ async function buildSheets(){
      原本那幾欄的位置不動,使用者在試算表上設過的篩選不會亂掉 */
   const PS={1:'bad',2:'warn',3:'',4:'mute'};
   sheets.push({name:'待辦',cols:[{h:'狀態',w:9},{h:'分類',w:7},{h:'類別',w:9},{h:'站別',w:7},{h:'機台',w:13},{h:'內容',w:46},{h:'建立',w:12},{h:'ECD',w:12},{h:'停滯天數',w:9},{h:'完成',w:12},
-      {h:'分類依據',w:16},{h:'備料',w:9},{h:'需停機',w:8}],
+      {h:'分類依據',w:16},{h:'備料',w:9},{h:'卡在',w:8}],
     rows:todos.map(i=>{const done=i.status==='已完成', over=isOver(i), r=Tri.of(i);
       return [{v:i.status,s:done?'mute':'warn'},done?'':{v:PRI_TXT[r.p],s:PS[r.p]||'mute'},i.cat,...where(i),{v:i.text,s:'w'},D(i.created),
         i.ecd!=null?{v:i.ecd,date:true,s:over?'dbad':''}:'',done?'':{v:days(i.updated),s:days(i.updated)>=7?'bad':''},D(i.doneAt),
-        done?'':(r.man?'手動':'自動:'+r.why),i.mat||'',r.down===true?'要停機':r.down===false?'不用':'']})});
+        done?'':(r.man?'手動':'自動:'+r.why),i.mat||'',done||!(r.p===2||i.cat==='待維修')?'':r.w]})});
   const openT=todos.filter(i=>OPEN.includes(i.status));
   // 總覽最上面先講分類:第一類幾件、第二類幾件——要處理的事先講
   for(const p of [1,2]){const v=openT.filter(i=>Tri.of(i).p===p);
