@@ -121,19 +121,21 @@ def build(d, out):
 
     # 要注意放最前面:日報的價值在使用者自己沒注意到的事
     notes = d.get('notes', [])
-    for k, part in enumerate(chunks(notes, 3) if notes else []):
-        sl = page(prs, '要注意' + (f'({k + 1})' if len(notes) > 3 else ''), C['note'], sub)
+    for k, part in enumerate(chunks(notes, 4) if notes else []):  # 4 條以內一頁看完
+        sl = page(prs, '要注意' + (f'({k + 1})' if len(notes) > 4 else ''), C['note'], sub)
         y = Inches(1.55)
-        hgt = Inches(1.75)
+        hgt = Inches(1.75 if len(part) <= 3 else 1.36)
+        top = Inches(0.15 if len(part) <= 3 else 0.08)
+        gap = Inches(0.2 if len(part) <= 3 else 0.12)
         for j, n in enumerate(part):
             card = rect(sl, Inches(0.7), y, Inches(11.9), hgt, WHITE, MSO_SHAPE.ROUNDED_RECTANGLE)
             card.adjustments[0] = 0.06
             rect(sl, Inches(0.7), y, Inches(0.12), hgt, C['note'])
-            num = k * 3 + j + 1
-            tb(sl, Inches(1.0), y + Inches(0.15), Inches(0.7), Inches(0.8), str(num), 32, C['note'], True)
-            tb(sl, Inches(1.7), y + Inches(0.15), Inches(10.7), Inches(0.6), n['title'], 24, INK, True)
-            tb(sl, Inches(1.7), y + Inches(0.75), Inches(10.7), Inches(0.95), n.get('body', ''), 17, MUTED)
-            y += hgt + Inches(0.2)
+            num = k * 4 + j + 1
+            tb(sl, Inches(1.0), y + top, Inches(0.7), Inches(0.8), str(num), 32, C['note'], True)
+            tb(sl, Inches(1.7), y + top, Inches(10.7), Inches(0.6), n['title'], 24, INK, True)
+            tb(sl, Inches(1.7), y + top + Inches(0.55), Inches(10.7), hgt - top - Inches(0.6), n.get('body', ''), 17, MUTED)
+            y += hgt + gap
 
     if d.get('done'):
         list_pages(prs, f'今天完成 {len(d["done"])} 件', C['done'], d['done'], sub)
