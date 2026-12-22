@@ -1353,8 +1353,56 @@ const Sync={online:true,busy:false,cfg:null,last:null,err:'',fails:0,retryAt:0,m
       }
     }
     await render();
-    if(ok&&(n||force)) toast(force?'已同步到試算表':`已同步 ${n} 筆`);
+    // 畫面上還有帶「復原」的提示時不要蓋掉它:同步的消息不重要,復原那顆按鈕重要
+    const T=$('toast'), busyUndo=T.classList.contains('on')&&T.querySelector('button');
+    if(ok&&(n||force)&&!busyUndo) toast(force?'已同步到試算表':`已同步 ${n} 筆`);
   }};
+/* ---- Claude 代記 ----
+   手機的 IndexedDB 是主資料,只有手機能寫。Claude 要幫忙記一筆,就把它寫進試算表的「_資料」表,
+   id 用 cl- 開頭;這裡用電腦版控制台同一條路(op=dash,後端不用改)把資料拿回來,
+   **手機沒有的 cl- 才算**(墓碑也算有——刪掉的不會復活),先給使用者看,按了才加。
+   - 加之前先把整份資料備份一份到 meta(clBackups,留最近 10 次),改錯了還找得回來
+   - 「不要」= 在手機留一筆墓碑同步回去,試算表那一列就變成刪除,不會再問、電腦版也不會顯示
+   - 「復原」= 把剛加的標成刪除(墓碑),理由同上
+   只拿 cl- 開頭的:手機資料若被清掉,不能一打開就跳出幾百筆要你決定 */
+const Claude={at:0,busy:false,
+  async pull(force){
+    if(this.busy||!Sync.cfg||!Sync.on||$('qveil').classList.contains('on')) return;
+    if(!force&&Date.now()-this.at<600e3) return;
+    this.busy=true; this.at=Date.now();
+    try{
+      const r=await Sync.jsonp({op:'dash',pw:Sync.cfg.pw});
+      if(!r||r==='old'||!Array.isArray(r.items)) return;
+      const have=new Set((await Store.all()).map(x=>x.id));
+      const nu=r.items.filter(x=>x&&typeof x.id==='string'&&x.id.startsWith('cl-')&&!have.has(x.id)&&!x.deleted);
+      if(nu.length) await this.offer(nu);
+    }finally{this.busy=false}
+  },
+  async offer(nu){
+    const v=nu.map(Store.fix);
+    const line=x=>{const l=catLabel?catLabel(x.cat):x.cat;
+      return `<div style="margin:8px 0;padding:8px 10px;border-radius:10px;background:#F2F4F3;text-align:left">
+        <div style="font-size:13px;color:#5A6560">${esc(x.family==='待辦'?x.cat:l)}${x.sta?` · <b>${esc(x.sta)}</b>`:''}${x.mac?` ${esc(x.mac)}`:''}${x.family!=='待辦'?` · ${md(x.at)}`:''}</div>
+        <div style="white-space:pre-wrap">${esc(x.text)}</div></div>`};
+    const a=await choose({title:`Claude 幫你記了 ${v.length} 筆`,msg:v.map(line).join(''),
+      choices:[{label:'加進去',value:'add'},{label:'不要',value:'no'}]});
+    if(!a) return;   // 先關掉:下次打開再問
+    const t=Date.now();
+    if(a==='add'){
+      const bk=(await Store.getMeta('clBackups'))||[];
+      bk.unshift({at:t,items:(await Store.all()).map(({rows,notes,...x})=>x)});
+      await Store.setMeta('clBackups',bk.slice(0,10));
+    }
+    for(const x of v){const {rows,notes,...o}=x;
+      await Store.put({...o,deleted:a==='no',dirty:true,updated:a==='no'?t:o.updated})}
+    await Cats.reconcile(await Store.all()); await Opts.reconcile(await Store.all());
+    await render(); Sync.push();
+    if(a==='add') toast(`已加入 ${v.length} 筆`,{label:'復原',fn:async()=>{
+      for(const x of v) await Data.remove(x.id);
+      await render(); Sync.push(); toast('已復原')}});
+  }};
+setInterval(()=>Claude.pull(),60000);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden) Claude.pull(true)});
 setInterval(()=>Sync.push(),5000);
 addEventListener('online',()=>{Sync.retryAt=0; Sync.push()});
 addEventListener('offline',()=>render());
@@ -3721,6 +3769,7 @@ if('serviceWorker'in navigator&&location.protocol.startsWith('http')){
   if(!Cats.names().includes(sub)) sub=Cats.names()[0]||'工作';
   await render();
   if(imported) toast(imported);
+  setTimeout(()=>Claude.pull(true),1500);
 })();
 </script>
 </body>
