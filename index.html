@@ -3000,8 +3000,12 @@ $('save').onclick=async()=>{
     }
   }else{form.code=''; form.event=''; form.kind=''}
   if(pm){
-    if(!form.major&&!t) return fail('先選一個大項');
-    if(!form.id&&!form.major) return fail('先選一個大項,日報才算得出多久沒做');
+    /* 大項只有保養(或有設週期的類別)才一定要選:要靠它算多久沒做。
+       重大異常履歷這種,大項只是順手分類,沒選也要能記(使用者要求) */
+    const needMajor=form.cat==='保養紀錄'||Opts.majorsOf(form.cat).some(p=>p.cycle);
+    if(needMajor&&!form.major&&!t) return fail('先選一個大項');
+    if(needMajor&&!form.id&&!form.major) return fail('先選一個大項,日報才算得出多久沒做');
+    if(!form.major&&!t) return fail('先寫一下內容',elTxt);
   }else{form.major=''; form.minors=[]}
   if(!fx&&!pm&&!t) return fail('先寫一下內容',elTxt);
 
