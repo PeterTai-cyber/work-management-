@@ -1371,7 +1371,8 @@ const Claude={at:0,busy:false,
     if(!force&&Date.now()-this.at<600e3) return;
     this.busy=true; this.at=Date.now();
     try{
-      const r=await Sync.jsonp({op:'dash',pw:Sync.cfg.pw});
+      // op=dash 連全部原始資料、行事曆一起給,Apps Script 常常要跑十幾秒;等短了會當成沒拿到、而且不說
+      const r=await jsonpGet(Sync.cfg.url,{op:'dash',pw:Sync.cfg.pw},90000);
       if(!r||r==='old'||!Array.isArray(r.items)) return;
       const have=new Set((await Store.all()).map(x=>x.id));
       const nu=r.items.filter(x=>x&&typeof x.id==='string'&&x.id.startsWith('cl-')&&!have.has(x.id)&&!x.deleted);
@@ -2296,13 +2297,13 @@ const Dash={
    手機用雲端同步的設定;電腦用「從試算表讀取」的設定。十分鐘內不重拿 */
 let dashToday={at:0,data:null,err:'',busy:false}, dashRemote=null, dashSrc=null;
 const dashSrcOf=()=>Sync.cfg||dashSrc;
-function jsonpGet(url,params){
+function jsonpGet(url,params,wait=25000){
   return new Promise(done=>{
     const cb='__wd'+Math.random().toString(36).slice(2,10), sc=document.createElement('script');
     let fin=false;
     const end=v=>{if(fin) return; fin=true; delete window[cb]; sc.remove(); clearTimeout(t); done(v)};
     window[cb]=v=>end(v); sc.onerror=()=>end(null); sc.onload=()=>setTimeout(()=>end('old'),50);
-    const t=setTimeout(()=>end(null),25000);
+    const t=setTimeout(()=>end(null),wait);
     sc.src=url+(url.includes('?')?'&':'?')+new URLSearchParams({...params,cb,_:Date.now()});
     document.head.appendChild(sc)});
 }
