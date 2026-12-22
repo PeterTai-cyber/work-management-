@@ -63,10 +63,15 @@ function doPost(e) {
    控制台(op=today / op=dash)會回行事曆和工作資料,一定要密碼。 */
 function doGet(e) {
   const p = (e && e.parameter) || {};
-  const res = { ok: true, hello: '工作管理助手後端在線上', v: 4 };
+  const res = { ok: true, hello: '工作管理助手後端在線上', v: 5 };
   if (p.nonce) {
     const last = JSON.parse(PropertiesService.getScriptProperties().getProperty('LAST') || 'null');
     res.last = last && last.nonce === p.nonce ? last : null;
+  }
+  // 收件匣:別人(Claude)幫忙記的,手機開著時來拿,只補不蓋
+  if (p.op === 'inbox') {
+    if (PASSWORD === '請改成你自己的密碼' || p.pw !== PASSWORD) { res.ok = false; res.error = '密碼不對'; }
+    else { try { res.inbox = readInbox(); } catch (err) { res.inboxErr = String(err && err.message || err); } }
   }
   if (p.op === 'today' || p.op === 'dash') {
     if (PASSWORD === '請改成你自己的密碼' || p.pw !== PASSWORD) { res.ok = false; res.error = '密碼不對'; }
@@ -110,6 +115,49 @@ function readItems() {
   }
   return out;
 }
+/* ===== 收件匣 =====
+   手機的資料只有手機能寫(IndexedDB 是主資料)。要讓 Claude、或你在電腦上幫忙記一筆,
+   就寫進「收件匣」這張表,一列一筆;手機開著的時候自己來拿,沒有的 id 才加進去(只補不蓋)。
+   加進手機之後跟平常一樣同步回「_資料」,這裡最後一欄就會變成「已進 app」。
+   沒填 id 的列(你自己手打的)由這裡補一個,之後就認這個 id,不會重複加。 */
+const INBOX = '收件匣';
+const INBOX_HEAD = ['加入時間', '類型', '類別', '站別', '機台', '日期', '內容', '大項', '細項', '編號', '狀態', '種類', 'ECD', 'id', '進 app 了沒'];
+function inboxSheet() {
+  const ss = SpreadsheetApp.getActive();
+  let ws = ss.getSheetByName(INBOX);
+  if (!ws) {
+    ws = ss.insertSheet(INBOX);
+    ws.getRange(1, 1, 1, INBOX_HEAD.length).setValues([INBOX_HEAD]).setFontWeight('bold');
+    ws.setFrozenRows(1);
+  }
+  return ws;
+}
+function readInbox() {
+  const ws = inboxSheet(), last = ws.getLastRow();
+  if (last < 2) return [];
+  const raw = SpreadsheetApp.getActive().getSheetByName(RAW);
+  const have = new Set(raw && raw.getLastRow() > 1 ? raw.getRange(2, 1, raw.getLastRow() - 1, 1).getValues().map(r => String(r[0])) : []);
+  const rg = ws.getRange(2, 1, last - 1, INBOX_HEAD.length), v = rg.getValues();
+  const ms = x => x instanceof Date ? x.getTime() : (x && !isNaN(Date.parse(String(x).replace(/\//g, '-'))) ? Date.parse(String(x).replace(/\//g, '-')) : null);
+  const out = [];
+  let changed = false;
+  v.forEach((r, i) => {
+    const text = String(r[6] || '').trim();
+    if (!text) return;
+    if (!r[13]) { r[13] = 'ibx-' + Date.now().toString(36) + '-' + i + Math.random().toString(36).slice(2, 6); changed = true; }
+    if (!r[0]) { r[0] = new Date(); changed = true; }
+    const id = String(r[13]), inApp = have.has(id);
+    if (inApp && r[14] !== '已進 app') { r[14] = '已進 app'; changed = true; }
+    if (inApp) return;
+    out.push({ id, family: String(r[1] || '待辦').trim(), cat: String(r[2] || '').trim(), sta: String(r[3] || '').trim(),
+      mac: String(r[4] || '').trim(), at: ms(r[5]), text, major: String(r[7] || '').trim(),
+      minors: String(r[8] || '').split(/[,、,]/).map(x => x.trim()).filter(Boolean), code: String(r[9] || '').trim(),
+      event: String(r[10] || '').trim(), kind: String(r[11] || '').trim(), ecd: ms(r[12]), created: ms(r[0]) || Date.now() });
+  });
+  if (changed) rg.setValues(v);
+  return out;
+}
+
 /* 「連結」表是使用者自己維護的(雲端硬碟資料夾、文件、常用網站)。
    網址只存在他的試算表裡,不進程式碼——儲存庫是公開的。
    欄位:分組、名稱、網址、站別、機台、說明。站別機台有填的,會掛在那台機台那一列 */

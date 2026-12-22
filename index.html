@@ -1355,6 +1355,42 @@ const Sync={online:true,busy:false,cfg:null,last:null,err:'',fails:0,retryAt:0,m
     await render();
     if(ok&&(n||force)) toast(force?'已同步到試算表':`已同步 ${n} 筆`);
   }};
+/* ---- 收件匣 ----
+   手機的資料只有手機能寫。Claude(或你在電腦上)要幫忙記一筆,就寫進試算表的「收件匣」表;
+   這裡每幾分鐘去拿一次,沒見過的 id 才加進來(只補不蓋,連墓碑都算見過——刪掉的不會復活)。
+   加進來就是一般的資料、標 dirty,下一輪同步自然送回試算表,收件匣那列就變成「已進 app」。
+   後端是舊版(沒有 op=inbox)時拿不到東西,安靜略過,不要每次都跳錯誤 */
+const Inbox={at:0,busy:false,
+  async pull(force){
+    if(this.busy||!Sync.cfg||!Sync.on) return;
+    if(!force&&Date.now()-this.at<180e3) return;
+    this.busy=true; this.at=Date.now();
+    try{
+      const r=await Sync.jsonp({op:'inbox',pw:Sync.cfg.pw});
+      if(!r||r==='old'||!Array.isArray(r.inbox)||!r.inbox.length) return;
+      const have=new Set((await Store.all()).map(x=>x.id));
+      let n=0;
+      for(const x of r.inbox){
+        if(!x||!x.id||have.has(x.id)||!x.text) continue;
+        const t=typeof x.created==='number'?x.created:Date.now();
+        // 調查:第一行是標題,後面是明細
+        const lines=String(x.text).split('\n'), sv=x.family==='調查';
+        await Store.put({id:String(x.id),family:x.family||'待辦',cat:x.cat||'',sta:x.sta||'',
+          mac:x.mac||(x.code?'主線':''),code:x.code||'',event:x.event||'',kind:x.kind||'',
+          major:x.major||'',minors:Array.isArray(x.minors)?x.minors:[],
+          text:sv?lines[0]:x.text,detail:sv?lines.slice(1).join('\n'):'',
+          ecd:typeof x.ecd==='number'?x.ecd:null,status:'未處理',
+          created:t,updated:t,at:typeof x.at==='number'?x.at:t,edited:null,doneAt:null,
+          events:[{at:t,to:'建立'}],order:-t,deleted:false,dirty:true});
+        n++;
+      }
+      if(!n) return;
+      await Cats.reconcile(await Store.all()); await Opts.reconcile(await Store.all());
+      await render(); toast(`收件匣加入 ${n} 筆`);
+    }finally{this.busy=false}
+  }};
+setInterval(()=>Inbox.pull(),30000);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden) Inbox.pull(true)});
 setInterval(()=>Sync.push(),5000);
 addEventListener('online',()=>{Sync.retryAt=0; Sync.push()});
 addEventListener('offline',()=>render());
@@ -3717,6 +3753,7 @@ if('serviceWorker'in navigator&&location.protocol.startsWith('http')){
   if(!Cats.names().includes(sub)) sub=Cats.names()[0]||'工作';
   await render();
   if(imported) toast(imported);
+  Inbox.pull(true);
 })();
 </script>
 </body>
