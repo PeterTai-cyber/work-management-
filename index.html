@@ -1382,6 +1382,8 @@ const Claude={at:0,busy:false,
       const have=new Set((await Store.all()).map(x=>x.id));
       const nu=r.items.filter(x=>x&&typeof x.id==='string'&&x.id.startsWith('cl-')&&!have.has(x.id)&&!x.deleted);
       if(nu.length) await this.offer(nu);
+      const ed=r.items.filter(x=>x&&typeof x.id==='string'&&x.id.startsWith('ce-')&&!have.has(x.id)&&!x.deleted);
+      for(const e of ed) if(!await this.offerEdit(e)) break;   // 取消 = 這一輪先不問了
     }finally{this.busy=false}
   },
   async offer(nu){
@@ -1406,6 +1408,50 @@ const Claude={at:0,busy:false,
     if(a==='add') toast(`已加入 ${v.length} 筆`,{label:'復原',fn:async()=>{
       for(const x of v) await Data.remove(x.id);
       await render(); Sync.push(); toast('已復原')}});
+  },
+  /* 代改:Claude 寫一列 id 用 ce- 開頭(不是 cl-:舊版 app 只認 cl-,才不會把修改單當成新的一筆加進去),
+     json 是 {id, target:要改的那筆 id, set:{欄位:新值}, was:{欄位:Claude 看到的舊值}, why}。
+     給使用者看「原本 → 改成」,按了才改;改之前一樣整份備份,改完給「復原」。
+     改內容只動 edited 不動 updated——跟手動編輯同一條規矩,停滯天數不歸零。
+     不管改不改,修改單本身都在手機留墓碑同步回去,試算表那列變成刪除,不會再問。
+     回傳 false = 使用者按了取消,下次再問 */
+  EDITABLE:['text','cat','sta','mac','major','minors','ecd','at','wait','pri','mat','down'],
+  async offerEdit(e){
+    const t=Date.now();
+    const done=async()=>Store.put({id:e.id,family:'待辦',cat:'工作',text:'',created:t,updated:t,deleted:true,dirty:true});
+    const it=(await Store.all()).find(x=>x.id===e.target&&!x.deleted);
+    const set=Object.fromEntries(Object.entries(e.set||{}).filter(([k])=>this.EDITABLE.includes(k)));
+    if(!it||!Object.keys(set).length){await done(); Sync.push();
+      if(!it) toast('Claude 要改的那筆找不到了,略過'); return true}
+    const NAME={text:'內容',cat:'類別',sta:'站別',mac:'機台',major:'大項',minors:'細項',ecd:'ECD',at:'日期',
+      wait:'卡在',pri:'分類',mat:'備料',down:'停機'};
+    const show=(k,v)=>v==null||v===''?'(空白)':k==='ecd'||k==='at'?md(v):Array.isArray(v)?v.join('、')||'(空白)':String(v);
+    const was=e.was||{}, moved=Object.keys(set).some(k=>k in was&&JSON.stringify(was[k])!==JSON.stringify(it[k]));
+    const box=(bg,txt)=>`<div style="margin:4px 0;padding:8px 10px;border-radius:10px;background:${bg};text-align:left;white-space:pre-wrap">${esc(txt)}</div>`;
+    const where=`${it.family==='待辦'?it.cat:(catLabel?catLabel(it.cat):it.cat)}${it.sta?` · <b>${esc(it.sta)}</b>`:''}${it.mac?` ${esc(it.mac)}`:''}${it.family!=='待辦'?` · ${md(it.at)}`:''}`;
+    const msg=`<div style="font-size:13px;color:#5A6560;text-align:left">${where}</div>`
+      +(e.why?`<div style="font-size:13px;text-align:left;margin:6px 0">${esc(e.why)}</div>`:'')
+      +(moved?`<div style="font-size:13px;color:#B4531A;text-align:left;margin:6px 0">這筆在手機上已經改過,「原本」是手機現在的內容</div>`:'')
+      +Object.entries(set).map(([k,v])=>`<div style="font-size:13px;font-weight:700;text-align:left;margin-top:10px">${NAME[k]}</div>`
+        +`<div style="font-size:12px;color:#5A6560;text-align:left">原本</div>`+box('#F2F4F3',show(k,it[k]))
+        +`<div style="font-size:12px;color:#1F7A4D;text-align:left">改成</div>`+box('#E3F4EA',show(k,v))).join('');
+    const a=await choose({title:'Claude 想幫你改 1 筆',msg,
+      choices:[{label:'改',value:'ok'},{label:'不要',value:'no'}]});
+    if(!a) return false;
+    if(a==='ok'){
+      const bk=(await Store.getMeta('clBackups'))||[];
+      bk.unshift({at:t,items:(await Store.all()).map(({rows,notes,...x})=>x)});
+      await Store.setMeta('clBackups',bk.slice(0,10));
+      const {rows,notes,...o}=it;
+      await Store.put({...o,...set,edited:t,dirty:true});
+    }
+    await done();
+    await Cats.reconcile(await Store.all()); await Opts.reconcile(await Store.all());
+    await render(); Sync.push();
+    if(a==='ok') toast('已修改',{label:'復原',fn:async()=>{
+      const {rows,notes,...o}=it; await Store.put({...o,edited:Date.now(),dirty:true});
+      await render(); Sync.push(); toast('已復原')}});
+    return true;
   }};
 setInterval(()=>Claude.pull(),60000);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden) Claude.pull(true)});
@@ -2327,7 +2373,7 @@ async function dashFetch(force){
   else if(r==='old'||(!r.today&&!r.error)) dashToday.err='後端是舊版:把最新的 Code.gs 貼進 Apps Script 並重新部署';
   else if(!r.ok||r.error) dashToday.err=r.error||'後端回報錯誤';
   else{dashToday.err=''; dashToday.data=r.today; dashLinks=Array.isArray(r.links)?r.links:dashLinks;
-    if(!local){dashRemote=r.dash||{none:true}; if(Array.isArray(r.items)) dashItems=r.items.map(Store.fix)}}
+    if(!local){dashRemote=r.dash||{none:true}; if(Array.isArray(r.items)) dashItems=r.items.filter(x=>!(x&&typeof x.id==='string'&&x.id.startsWith('ce-'))).map(Store.fix)}}
   if(fam==='控制台') render();
 }
 
