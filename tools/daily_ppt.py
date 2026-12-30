@@ -4,6 +4,7 @@
 資料不進儲存庫(公開的),只有這支程式在這裡。JSON 長這樣:
 {
   "date": "2026-12-18", "weekday": "五",
+  "tag":     "化銅保養日",   (可省略;封面日期下面一行,講今天是什麼日子)
   "notes":   [{"title": "要注意的事", "body": "為什麼、建議怎麼做"}],
   "done":    ["今天完成的一件事", ...],
   "new":     {"工作": ["..."], "待維修": ["..."]},
@@ -109,6 +110,8 @@ def build(d, out):
     sl.background.fill.solid(); sl.background.fill.fore_color.rgb = INK
     tb(sl, Inches(0.8), Inches(0.9), Inches(11), Inches(0.6), '工作日報', 24, RGBColor(0xCB, 0xD5, 0xE1))
     tb(sl, Inches(0.8), Inches(1.5), Inches(11.5), Inches(1.4), f'{md}({d.get("weekday", "")})', 66, WHITE, True)
+    if d.get('tag'):
+        tb(sl, Inches(0.8), Inches(2.95), Inches(11.5), Inches(0.7), d['tag'], 28, RGBColor(0xFB, 0xBF, 0x24), True)
     nnew = sum(len(v) for v in d.get('new', {}).values())
     stats = [('完成', len(d.get('done', [])), C['done']), ('新增', nnew, C['new']),
              ('移到明天', len(d.get('carry', [])), C['carry']), ('要注意', len(d.get('notes', [])), C['note'])]
